@@ -59,7 +59,7 @@ async function deliver(env, item, now, revision) {
  AND ((SELECT count(*) FROM reminder_log WHERE channel='Email' AND firstTry>?)<20
  OR EXISTS(SELECT 1 FROM reminder_log WHERE channel='Email' AND key=?))
  ON CONFLICT(key,channel) DO UPDATE SET status='Sending',attempts=attempts+1,at=excluded.at
- WHERE status='Retry' AND attempts<3 AND at<=? AND firstTry>? RETURNING body,attempts`,
+ WHERE status='Retry' AND attempts<3 AND at<=CASE WHEN attempts=1 THEN ? ELSE ? END AND firstTry>? RETURNING body,attempts`,
     item.key,
     item.ref,
     item.kind,
@@ -69,7 +69,8 @@ async function deliver(env, item, now, revision) {
     revision,
     now - day,
     item.key,
-    now - 900000,
+    now - 4 * 60000,
+    now - 15 * 60000,
     now - 23 * 3600000
   );
   if (!row) return;
@@ -78,7 +79,8 @@ async function deliver(env, item, now, revision) {
     if (await reserve(env)) {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
-        redirect: 'error',
+        // The Worker compatibility date predates redirect: error. Reject 3xx below.
+        redirect: 'manual',
         signal: AbortSignal.timeout(12000),
         headers: {
           'Content-Type': 'application/json',

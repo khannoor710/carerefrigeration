@@ -61,9 +61,17 @@ test('Cloudflare D1 preserves old rows, prevents conflicting visits and deduplic
   });
   // Intercept only the provider. Miniflare may use local HTTP for the D1 binding.
   const original = globalThis.fetch;
+  const renewalAttempts = [];
+  const redirectModes = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (String(url) !== 'https://api.resend.com/emails') return original(url, options);
-    deliveries.push(JSON.parse(options.body));
+    redirectModes.push(options.redirect);
+    const payload = JSON.parse(options.body);
+    if (payload.subject.includes('AMC renewal')) {
+      renewalAttempts.push({ key: options.headers['Idempotency-Key'], payload });
+      if (renewalAttempts.length === 1) return new Response('', { status: 503 });
+    }
+    deliveries.push(payload);
     return Response.json({ id: crypto.randomUUID() });
   });
   const submit = () => book(request, body, env, { waitUntil: p => tasks.push(p) });
@@ -108,7 +116,14 @@ test('Cloudflare D1 preserves old rows, prevents conflicting visits and deduplic
   const plan = await plans.find(r => r.ok).json();
   const pref = await call('maintenance/preferences/' + ref, 'PATCH', { enabled: true, changed: 0 });
   assert.equal(pref.status, 200);
-  await Promise.all([tick(env), tick(env)]);
+  const now = Date.now();
+  await Promise.all([tick(env, now), tick(env, now)]);
+  await tick(env, now + 60000);
+  assert.equal(renewalAttempts.length, 1);
+  await Promise.all([tick(env, now + 300000), tick(env, now + 300000)]);
+  assert.equal(renewalAttempts.length, 2);
+  assert.deepEqual(renewalAttempts[0], renewalAttempts[1]);
+  assert.ok(redirectModes.every(mode => mode === 'manual'));
   const state = await (await call('maintenance')).json();
   assert.ok(state.lastTick);
   assert.equal(
