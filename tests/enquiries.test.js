@@ -75,15 +75,27 @@ test('booking persistence, access controls and admin workflow', { timeout: 30000
   const rows = await list();
   assert.equal(rows.length, 1);
   assert.equal(rows[0].businessMail, 'Disabled');
+  const tech = await (await call('admin/technicians', 'POST', { name: 'Demo Technician' })).json();
   const edit = () =>
-    call(inbox + '/' + bookingRef, 'PATCH', { status: 'Scheduled', notes: 'Tuesday', version: 0 });
+    call(inbox + '/' + bookingRef, 'PATCH', {
+      status: 'Scheduled',
+      technicianId: tech.id,
+      visitAt: Date.UTC(2090, 0, 1),
+      notes: 'Tuesday',
+      version: 0,
+    });
   assert.equal((await edit()).status, 200);
   assert.equal((await edit()).status, 409);
   await stop();
   await start();
   assert.equal((await call(inbox)).status, 401);
   await signIn();
-  assert.equal((await list())[0].notes, 'Tuesday');
+  const [persisted] = await list();
+  assert.equal(persisted.notes, 'Tuesday');
+  assert.equal(persisted.technicianId, tech.id);
+  assert.equal(persisted.visitAt, Date.UTC(2090, 0, 1));
+  assert.equal((await (await call(inbox + '/' + bookingRef + '/history')).json()).events.length, 1);
+  assert.equal((await (await call('admin/technicians')).json())[0].name, 'Demo Technician');
   await call('admin/logout', 'POST', {});
   assert.equal((await call(inbox)).status, 401);
 });

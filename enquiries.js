@@ -9,7 +9,7 @@ import { sendBookingEmails } from './services/emailService.js';
 import { catalog } from './config/catalog.js';
 import { setupLeads, bookingExtras } from './leads.js';
 const services = catalog.map(item => item.name);
-const statuses = ['New', 'Contacted', 'Scheduled', 'Completed', 'Cancelled'];
+import { setupOperations } from './operations.js';
 const digest = value => createHash('sha256').update(value).digest();
 const limit = max =>
   rateLimit({
@@ -113,30 +113,7 @@ export function setup(app, db) {
     })
   );
   setupLeads(app, db, limit);
-  const columns =
-    'ref,created,name,phone,email,appliance,issue,status,notes,version,businessMail,customerMail,locality,preferredDate,preferredTime,channel,amount,photo IS NOT NULL AS hasPhoto';
-  app.get('/api/admin/enquiries', (req, res) =>
-    res.json(db.prepare('SELECT ' + columns + ' FROM enquiries ORDER BY created DESC').all())
-  );
-  app.patch('/api/admin/enquiries/:ref', (req, res) => {
-    const { status, notes, version, amount } = req.body || {};
-    if (
-      !statuses.includes(status) ||
-      typeof notes !== 'string' ||
-      notes.length > 3000 ||
-      (amount != null && (!Number.isSafeInteger(amount) || amount < 0 || amount > 10000000)) ||
-      !Number.isSafeInteger(version)
-    )
-      return res.sendStatus(400);
-    const updated = db
-      .prepare(
-        'UPDATE enquiries SET status=?,notes=?,amount=CASE WHEN ? THEN ? ELSE amount END,version=version+1 WHERE ref=? AND version=? RETURNING ' +
-          columns
-      )
-      .get(status, notes, Number(amount !== undefined), amount ?? null, req.params.ref, version);
-    if (!updated) return res.status(409).json({ error: 'Record changed. Refresh before editing.' });
-    res.json(updated);
-  });
+  setupOperations(app, db);
   app.get('/api/booking-options', (req, res) => {
     res.set('Cache-Control', 'no-store').json({ emailEnabled: !mailDisabled, staging });
   });
