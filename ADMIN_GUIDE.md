@@ -31,3 +31,30 @@ The website counts approved events by day, channel and page. It stores a channel
 5. Open **Service history** in an enquiry to see requests linked by normalized phone number. Verify names on shared numbers. Expand a record to see the job, technician, notes, collected amount and changes since the dispatch upgrade. Older records show the stored details without invented historical events. Notes and their previous saved versions are private to administrators.
 
 The dashboard preserves unsaved edits during background refresh. When another admin has already saved a new version, copy your changes, refresh, then reconcile before trying again. The history and roster share the same private SQLite backup policy as enquiries.
+
+## Annual maintenance contracts
+
+1. In **AMC**, choose **New contract** and select the original enquiry. Check the mobile number and give each appliance a distinct label such as “Bedroom AC”. Coverage periods for the same phone and appliance cannot overlap.
+2. Enter the agreed fee in whole rupees and adjust coverage, included visits and the first service date. Basic, Standard and Premium suggest 2, 3 and 4 visits respectively. These are editable examples. The active contract value adds agreed fees, independent of payments recorded on jobs.
+3. Use **Change date** to move a service reminder. Confirm the actual appointment and technician in **Enquiries**. Use **Log visit** after each service, record the work and check the next due date. The final visit clears the service reminder.
+4. **Renew** creates a linked term starting after the existing one. The current plan keeps its remaining service dates. Cancelling a renewal restores the earlier term's eligibility for renewal reminders. **Cancel plan** stops future plan reminders and keeps the audit trail.
+
+## Retention and staging reminders
+
+**Retention** groups enquiries by mobile. Verify the person for each enquiry, particularly on shared numbers. Repeat customers have at least two completed jobs. Check-in candidates have no open jobs or current or future AMC and last completed a repair at least 180 days ago. They remain visible for manual review after automated reminders expire. Older jobs without completion timestamps cannot generate dated reminders.
+
+Email is off by default for every enquiry. Enable it for verified test records only. With staging mail configured, reminders go exclusively to the approved staging inbox. Other environments stay in preview for this feature. The existing booking confirmations and internal Follow-ups work independently. WhatsApp reminders are local previews only.
+
+Open **Reminder queue** to review messages and **Activity** for the latest 100 events. **Send test to staging inbox** uses a fictional plan and needs no customer record. Accepted indicates provider acceptance. Verify receipt in the inbox.
+
+| Reminder | First eligible | Expires |
+| --- | --- | --- |
+| Confirmed appointment | 24 hours before | At appointment |
+| Feedback on latest repair | 2 days after completion | 9 days after completion |
+| Maintenance check-in | 180 days after completion | 210 days after completion |
+| AMC service | 3 days before due date | 7 days after due date or end of coverage, whichever is earlier |
+| AMC renewal | 30 and 7 days before expiry | End of coverage. The 7-day reminder replaces any unsent 30-day reminder |
+
+Plan reminders use 10 am in Mumbai and begin no earlier than coverage. The single Railway instance checks on startup and every minute while running. [Railway Free services sleep when idle](https://docs.railway.com/pricing/free-plan). During sleep, checks pause. On wake, the server catches up only within the windows above. Staging can therefore miss a reminder. Use an independent scheduler before relying on timely delivery.
+
+The staging limit is 20 distinct reminder emails in a rolling 24 hours, including manual tests. Transient automated delivery failures retry after at least 15 minutes, up to three attempts within 23 hours, using the same provider key. Changing a date or disabling a preference suppresses further attempts for the old schedule. Accepted messages cannot be recalled. The SQLite backup includes contracts, visit records, preferences and reminder history.

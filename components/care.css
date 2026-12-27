@@ -1,0 +1,210 @@
+.workspace .adminTabs {
+  gap: clamp(10px, 2vw, 30px);
+  justify-content: space-between;
+}
+.careDesk {
+  overflow-wrap: anywhere;
+}
+.careDesk .planTitle,
+.careDesk .visitBalance,
+.careDesk .contactPreference,
+.deliveryModes,
+.deliveryModes span,
+.careDesk .contactPreference label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.careDesk .planTitle,
+.careDesk .contactPreference {
+  justify-content: space-between;
+}
+.careDesk .planTitle > p,
+.careDesk .contactPreference {
+  color: #4f6683;
+  font-size: 15px;
+}
+.careDesk .btn {
+  font-size: 15px;
+  height: 46px;
+  padding: 0 20px;
+}
+.careDesk .btn:disabled {
+  opacity: 0.6;
+}
+.careDesk .planTitle h3 {
+  font-size: 19px;
+  min-width: 0;
+}
+.careDesk .tag,
+.deliveryModes span {
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: #e7f3ff;
+  color: #1556ae;
+  font-size: 13px;
+  font-weight: 750;
+}
+.careDesk .tag.soon,
+.careDesk .urgent {
+  color: #984109;
+  background: #fff2d6;
+  padding: 6px 12px;
+  border-radius: 10px;
+  width: fit-content;
+}
+.careDesk .visitBalance {
+  font-size: 14px;
+  color: #264563;
+  font-weight: 700;
+  margin: 16px 0;
+}
+.careDesk progress {
+  height: 12px;
+  width: min(100%, 205px);
+  accent-color: #0862e7;
+}
+.careDesk .lookup {
+  width: min(100%, 320px);
+}
+.careDesk .lookup input {
+  width: 100%;
+}
+.careDesk .toolbar {
+  margin-bottom: 16px;
+}
+.careDesk .linkButton,
+.careDesk summary {
+  font-size: 14px;
+  font-weight: 750;
+  color: #0757bc;
+  text-align: left;
+  cursor: pointer;
+}
+.careDesk .linkButton:hover {
+  text-decoration: underline;
+}
+.careDesk .shortcuts {
+  gap: 14px;
+}
+.careDesk .contactPreference {
+  padding: 15px 0;
+  border-top: 1px solid #dce6f3;
+}
+.careDesk .contactPreference label {
+  font-size: 14px;
+  font-weight: 700;
+  gap: 7px;
+}
+.careDesk .contactPreference input {
+  width: 18px;
+  height: 18px;
+}
+.careDesk .contractCard details {
+  margin-top: 20px;
+}
+.careDesk .contractForm {
+  max-width: 820px;
+  margin: 0 auto;
+}
+.contractForm label {
+  font-size: 14px;
+  font-weight: 750;
+  display: block;
+  margin: 16px 0;
+}
+.contractForm fieldset,
+.contractForm .pair > * {
+  min-width: 0;
+}
+.contractForm .pair {
+  column-gap: 18px;
+  row-gap: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.contractForm .pair label {
+  margin: 0 0 16px;
+}
+.contractForm input,
+.contractForm select,
+.contractForm textarea {
+  font-weight: 500;
+  font-size: 16px;
+  display: block;
+  padding: 10px 12px;
+  min-width: 0;
+  width: 100%;
+  height: 46px;
+  border-radius: 10px;
+  margin-top: 6px;
+  background: white;
+  border: 1px solid #cedcef;
+}
+.contractForm textarea {
+  height: auto;
+}
+.contractForm .shortcuts {
+  margin-top: 20px;
+}
+.contractForm .planTitle {
+  margin-bottom: 16px;
+}
+.careDesk .emptyCare {
+  text-align: center;
+  padding: 46px 24px;
+}
+@media (max-width: 1100px) {
+  .workspace .adminTabs {
+    display: grid;
+    gap: 0 6px;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .workspace .adminTabs button {
+    justify-content: center;
+    padding: 8px 0;
+    font-size: 13px;
+  }
+  .editor {
+    scroll-margin-top: 160px;
+  }
+}
+@media (max-width: 760px) {
+  .workspace .adminTabs button {
+    flex-direction: column;
+    gap: 3px;
+    font-size: clamp(10px, 2.9vw, 13px);
+    padding: 6px 0;
+  }
+  .workspace .adminTabs button svg {
+    height: 15px;
+    width: 15px;
+  }
+  .contractForm .pair {
+    grid-template-columns: 100%;
+  }
+  .careDesk .lookup,
+  .careDesk .toolbar select {
+    width: 100%;
+  }
+  .careDesk .figures > div {
+    font-size: 13px;
+  }
+  .careDesk .planTitle .btn {
+    width: 100%;
+  }
+  .careDesk .panel h3 {
+    font-size: 17px;
+  }
+  .careDesk .filters button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .careDesk .deliveryModes {
+    gap: 6px;
+  }
+  .careDesk .deliveryModes span {
+    font-size: 11px;
+    gap: 5px;
+  }
+}

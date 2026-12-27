@@ -17,7 +17,11 @@ const dist = fileURLToPath(new URL('./dist/', import.meta.url));
 if (production) accessSync(join(dist, 'index.html'), constants.R_OK);
 app.use('/api/ai/booking-confirmation', express.json({ limit: '210kb' }));
 app.use(express.json({ limit: '20kb' }));
-setup(app, db);
+const reminders = setup(app, db);
+const processReminders = () =>
+  reminders.tick().catch(() => console.error('Reminder check failed.'));
+void processReminders();
+setInterval(processReminders, 60000).unref();
 await setupGallery(app, db);
 scheduleSnapshots(db);
 app.get('/healthz', (req, res) => {

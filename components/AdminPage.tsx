@@ -1,3 +1,4 @@
+import { CareDesk } from './CareDesk';
 import Report from './Report';
 import { useState, useEffect, useRef } from 'react';
 import AdminLogin from './AdminLogin';
@@ -8,6 +9,8 @@ import {
   Bell,
   Search,
   CalendarDays,
+  ClipboardList,
+  HeartHandshake,
   Inbox,
   Users,
   ChartColumn,
@@ -24,6 +27,8 @@ const tabs = [
   ['Schedule', CalendarDays],
   ['Follow-ups', Bell],
   ['Technicians', Users],
+  ['AMC', ClipboardList],
+  ['Retention', HeartHandshake],
   ['Insights', ChartColumn],
   ['Gallery', Images],
 ] as const;
@@ -216,7 +221,19 @@ export default function AdminPage() {
               Refresh
             </button>
           </div>
-          {view === 'Technicians' ? (
+          {view === 'AMC' || view === 'Retention' ? (
+            <CareDesk
+              key={view + '-' + revision}
+              view={view}
+              entries={entries}
+              open={open}
+              now={now}
+              revision={revision}
+              dirty={value => {
+                dirty.current = value;
+              }}
+            />
+          ) : view === 'Technicians' ? (
             <Roster entries={entries} team={team} refresh={load} />
           ) : view === 'Schedule' ? (
             <Schedule {...props} />

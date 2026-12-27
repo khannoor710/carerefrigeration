@@ -9,6 +9,7 @@ import { sendBookingEmails } from './services/emailService.js';
 import { catalog } from './config/catalog.js';
 import { setupLeads, bookingExtras } from './leads.js';
 const services = catalog.map(item => item.name);
+import { setupContracts } from './contracts.js';
 import { setupOperations } from './operations.js';
 const digest = value => createHash('sha256').update(value).digest();
 const limit = max =>
@@ -114,6 +115,7 @@ export function setup(app, db) {
   );
   setupLeads(app, db, limit);
   setupOperations(app, db);
+  const reminders = setupContracts(app, db);
   app.get('/api/booking-options', (req, res) => {
     res.set('Cache-Control', 'no-store').json({ emailEnabled: !mailDisabled, staging });
   });
@@ -250,4 +252,5 @@ export function setup(app, db) {
       })
       .catch(() => console.error('Could not update notification status', ref));
   });
+  return reminders;
 }
