@@ -1,3 +1,5 @@
+> Historical notes only. Use the [current Railway checklist](RAILWAY_DEPLOYMENT.md) for this release.
+
 # 🚀 Railway Deployment - Issues Fixed & Ready to Deploy
 
 ## ✅ **ALL CRITICAL ISSUES FIXED**

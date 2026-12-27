@@ -1,3 +1,5 @@
+> Historical notes only. Use the [current Railway checklist](RAILWAY_DEPLOYMENT.md) for this release.
+
 # 🎉 Railway Deployment - Ready!
 
 ## ✅ What We Fixed
@@ -43,7 +45,7 @@ Copy these values into Railway Dashboard → Variables:
 NODE_ENV=production
 GEMINI_API_KEY=
 EMAIL_SERVICE=gmail
-EMAIL_USER=tarik788@gmail.com
+EMAIL_USER=sender@example.com
 EMAIL_PASSWORD=
 BUSINESS_EMAIL=khannoor710@gmail.com
 ```

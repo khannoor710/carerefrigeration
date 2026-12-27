@@ -1,305 +1,47 @@
-# Railway Deployment Checklist
+# Care Refrigeration on Railway
 
-## ✅ Pre-Deployment Checklist
+Use one Node 24 service and one persistent volume. The backend serves both the Vite build and the API. The service uses the Railway port. Railpack runs the build and starts Express via railway.json. Do not deploy this project as a static site.
 
-### 1. **Code Fixes Applied**
-- [x] Added `"start": "node server.js"` script to package.json
-- [x] Server now serves static files from `dist` folder in production
-- [x] Added catch-all route for client-side routing
-- [x] Created `railway.json` configuration file
+## Before the first release
 
-### 2. **Environment Variables to Set on Railway**
+1. Review the latest public gallery and preserve any newly uploaded images before changing the existing service. The initial migration includes the six public gallery entries seen on 27 December 2026, including the Daikin split AC. New uploads, edits to visibility and enquiries live on the volume.
+2. Rotate any previously published password or API key at its provider. Check the admin password and remove unused legacy Gmail settings after verifying Resend. Never copy the preview password to production.
+3. Use an isolated staging environment with a separate volume and MAIL_DISABLED=1 for the first smoke test. Keep production domains on the existing service. Coordinate the release before updating main because Railway tracks that branch.
+4. For each environment attach a volume at /data and use a single replica. Keep the volume outside /app. Set the variables below before activating the new build. The app checks for a matching RAILWAY_VOLUME_MOUNT_PATH and refuses to run on Railway without one. Avoid changing the mount or deploying an empty volume over existing records.
+5. Confirm Railpack, Node 24, the repository root, the start command npm start and health check /healthz. Remove conflicting build or start overrides. Set RAILPACK_NO_SPA=1 if static site detection is enabled. Keep the existing public port mapping. Allow a maintenance window for volume-backed deployments.
 
-**REQUIRED:**
-```
-GEMINI_API_KEY=your_actual_gemini_api_key_here
-NODE_ENV=production
-```
+## Service variables
 
-**RECOMMENDED (Security):**
-```
-ADMIN_USERNAME=your_secure_username
-ADMIN_PASSWORD=your_secure_password_here
-```
+| Name | Value |
+| --- | --- |
+| NODE_ENV | production |
+| ADMIN_USERNAME | admin or a private username |
+| ADMIN_PASSWORD | Unique random value with at least 16 characters |
+| DATA_DIR | /data or omit to use the mount path supplied by Railway |
+| TRUST_PROXY | 1 for the single Railway HTTPS proxy, automatically selected on Railway |
+| RESEND_API_KEY | Private sending key from Resend |
+| EMAIL_FROM | Sender on a domain verified by Resend |
+| BUSINESS_EMAIL | Inbox monitored by the repair team |
 
-**OPTIONAL:**
-```
-PORT=3001
-```
-(Railway auto-assigns PORT, but you can override)
+Set MAIL_DISABLED=1 only for a preview. Remove it for production. No secret should have a VITE_ prefix. Store secrets in Railway, never in the repository. The server checks configuration at startup. It cannot verify sender ownership or delivery until mail is sent.
 
-### 3. **Build Configuration**
-Railway will automatically:
-- Run `npm install`
-- Run `npm run build` (compiles TypeScript + builds Vite)
-- Run `npm start` (starts the server)
+## Staging notifications
 
-### 4. **Persistent Storage Setup**
+Use a separate service and volume. Set APP_MODE=staging, STAGING_INBOX and BUSINESS_EMAIL to the same approved test address, and STAGING_PASSWORD to a unique random password of at least 20 characters distinct from ADMIN_PASSWORD. Use the username `tester` at the browser prompt. Sign in separately at /admin. Keep /healthz accessible for the Railway health check.
 
-**CRITICAL:** Configure a Railway Volume to persist uploaded images
+Keep MAIL_DISABLED=1 until ready to test delivery. With Resend configured, set MAIL_DISABLED=0 on staging and submit one booking with an email address. Both notifications go to the approved inbox and carry the [STAGING TEST] prefix. Match the reference in the inbox to the saved enquiry.
 
-**Steps:**
-1. In Railway dashboard → Your service → "Settings"
-2. Scroll to "Volumes" section
-3. Click "New Volume"
-4. Configure:
-   - **Name:** gallery-images
-   - **Mount Path:** `/app/public/gallery`
-   - **Size:** 1GB (start small, increase if needed)
-5. Click "Add Volume"
+## Release checks
 
-**Why this matters:**
-- Without a volume, all uploaded images will be deleted when Railway restarts your service
-- Default images in the repository will persist, but user uploads won't
+- Run npm ci, npm run lint and npm test locally. Use a reviewed commit or a clean deployment directory. Keep local databases, snapshots, demo records, logs and environment files out of the upload.
+- Confirm /healthz returns 200, sign in over HTTPS, request a callback using approved test contact details, check the reference and note in the inbox, and verify gallery uploads and sign-out. Restart staging and confirm the enquiry and image persist. Admin sessions expire on restart.
+- Verify real delivery with the business owner before launch. The optional command `node test-email.js --send` sends two emails to BUSINESS_EMAIL. Run only with permission. Sent indicates provider acceptance. Check the actual inbox and spam folder. Failed and Unknown require manual follow-up.
+- If checks fail, stop the rollout. Keep a backup of the current volume before rollback. Older code may not record enquiries in SQLite. Do not restore an older snapshot over newer requests without reconciling them.
 
----
+## Backups and restoration
 
-## 🚀 Deployment Steps
+The app creates an online SQLite snapshot on startup and checks hourly for a new UTC date. It retains seven daily files in /data/backups. These backups share the same volume as /data/enquiries.sqlite. Allow storage for the live database plus seven copies and a new temporary snapshot. Monitor disk space and logs for backup failures.
 
-### Option A: Deploy via Railway Dashboard (Easiest)
+Enable scheduled Railway volume backups in the service Backups tab and maintain a separate restricted copy outside the volume. Snapshots contain private customer information. Test recovery on an isolated service with outbound email disabled.
 
-1. **Go to** [railway.app](https://railway.app)
-
-2. **Sign in** with GitHub
-
-3. **New Project:**
-   - Click "New Project"
-   - Select "Deploy from GitHub repo"
-   - Choose `khannoor710/carerefrigeration`
-
-4. **Configure Environment Variables:**
-   - Click your service
-   - Go to "Variables" tab
-   - Add all required variables (see Section 2 above)
-
-5. **Configure Volume:**
-   - Follow steps in Section 4 above
-
-6. **Deploy:**
-   - Railway auto-deploys on every push to `main`
-   - First deployment starts automatically
-
-7. **Get Your URL:**
-   - Railway assigns a URL like: `carerefrigeration-production.up.railway.app`
-   - Click "Settings" → "Domains" to add custom domain
-
-### Option B: Deploy via Railway CLI
-
-```bash
-# Install Railway CLI
-npm install -g @railway/cli
-
-# Login
-railway login
-
-# Link to project
-railway link
-
-# Add environment variables
-railway variables set GEMINI_API_KEY=your_key_here
-railway variables set NODE_ENV=production
-railway variables set ADMIN_USERNAME=your_username
-railway variables set ADMIN_PASSWORD=your_password
-
-# Deploy
-railway up
-```
-
----
-
-## 🔍 Post-Deployment Verification
-
-### 1. **Check Build Logs**
-- In Railway dashboard → "Deployments" tab
-- Verify build completed successfully
-- Look for errors in build output
-
-### 2. **Check Runtime Logs**
-- In Railway dashboard → "Logs" tab
-- Should see: `Backend server running on http://localhost:3001`
-- Should see: `Gallery directory: /app/public/gallery`
-
-### 3. **Test Website Features**
-
-**Frontend:**
-- [ ] Homepage loads at your Railway URL
-- [ ] All sections render (Hero, Services, Gallery, etc.)
-- [ ] Images load correctly
-- [ ] Booking form works
-- [ ] AI assistant responds (tests GEMINI_API_KEY)
-
-**Admin Panel:**
-- [ ] Can access `/admin` route
-- [ ] Can login with credentials
-- [ ] Can upload images
-- [ ] Uploaded images appear in gallery
-- [ ] Can delete images
-- [ ] Images persist after Railway restart (tests volume)
-
-### 4. **Monitor Resources**
-- Railway free tier: $5/month credit
-- Check usage in Railway dashboard
-- Estimated runtime: ~500 hours/month on free tier
-
----
-
-## ⚠️ Known Issues & Solutions
-
-### Issue 1: GEMINI_API_KEY Exposed in Frontend Bundle
-
-**Current Risk:** The API key is embedded in frontend JavaScript via `vite.config.ts`
-
-**Severity:** 🔴 **HIGH** - Anyone can extract your API key from browser dev tools
-
-**Immediate Workaround:**
-1. Set up Gemini API key restrictions in Google AI Studio:
-   - Go to https://aistudio.google.com/apikey
-   - Click your API key settings
-   - Add "HTTP referrers" restriction
-   - Allow only your Railway domain: `*.railway.app` and your custom domain
-
-**Proper Fix (Recommended):**
-Move Gemini API calls to backend:
-1. Create new API endpoint in `server.js` (e.g., `/api/ai/chat`)
-2. Frontend calls your backend endpoint instead of Gemini directly
-3. Backend makes Gemini API calls server-side
-4. Remove `GEMINI_API_KEY` from `vite.config.ts`
-
-### Issue 2: Images Lost on Restart
-
-**Solution:** Configure Railway Volume (see Section 4 above)
-
-### Issue 3: Build Fails
-
-**Common causes:**
-- Missing environment variables → Add `GEMINI_API_KEY`
-- Node version mismatch → Railway uses Node 20 (your project requires >=18)
-- TypeScript errors → Run `npm run type-check` locally first
-
-### Issue 4: "Cannot GET /" Error
-
-**Cause:** Server not serving built files
-
-**Solution:** Already fixed! Server now serves `dist` folder in production mode
-
----
-
-## 🌐 Custom Domain Setup (carerefrigeration.com)
-
-### Steps to Add Custom Domain:
-
-1. **In Railway Dashboard:**
-   - Go to your service → "Settings" → "Domains"
-   - Click "Add Domain"
-   - Enter: `carerefrigeration.com`
-   - Also add: `www.carerefrigeration.com`
-
-2. **Railway Provides DNS Records:**
-   ```
-   Type: CNAME
-   Name: @
-   Value: your-app.up.railway.app
-   
-   Type: CNAME
-   Name: www
-   Value: your-app.up.railway.app
-   ```
-
-3. **Update DNS at Your Domain Registrar:**
-   - Login to your domain registrar (GoDaddy, Namecheap, etc.)
-   - Add the CNAME records provided by Railway
-   - DNS propagation takes 5-60 minutes
-
-4. **SSL Certificate:**
-   - Railway automatically provisions Let's Encrypt SSL
-   - HTTPS will work within 5-10 minutes after DNS propagates
-
----
-
-## 📊 Estimated Costs
-
-### Railway Free Tier:
-- **$5/month credit** (renews monthly)
-- **~500 hours runtime** for this app
-- **1GB persistent storage** (volumes charged separately at $0.25/GB/month)
-
-### If You Exceed Free Tier:
-- **Compute:** $0.000463/GB-hour (~$10/month for always-on)
-- **Storage:** $0.25/GB/month
-
-**Tip:** For hobby project, free tier is enough if you:
-- Sleep app during inactive hours (Railway does this automatically after 30 min inactivity)
-- Keep storage under 1GB
-
----
-
-## 🛠️ Maintenance
-
-### Update Deployment:
-```bash
-# Just push to GitHub main branch
-git add .
-git commit -m "Update website"
-git push origin main
-
-# Railway auto-deploys from GitHub
-```
-
-### View Logs:
-```bash
-# Via CLI
-railway logs
-
-# Or use Railway dashboard → "Logs" tab
-```
-
-### Restart Service:
-- Railway dashboard → Your service → Click "⋯" → "Restart"
-
----
-
-## 🆘 Troubleshooting
-
-### Build Fails with "MODULE_NOT_FOUND"
-**Solution:** Ensure all dependencies are in `package.json` (not just `devDependencies`)
-
-### "Error: Cannot find module 'C:\Users\dt241318\vite\bin\vite.js'"
-**Solution:** This is your local environment issue, not Railway. Railway builds in clean Linux environment.
-
-### Images Not Persisting
-**Solution:** Configure Railway Volume (see Section 4)
-
-### "GEMINI_API_KEY not set" Error
-**Solution:** Add environment variable in Railway dashboard → Variables tab
-
-### Site Loads but Shows Blank Page
-**Solution:** 
-1. Check browser console for errors
-2. Verify `dist` folder contains `index.html`
-3. Check Railway logs for server errors
-
----
-
-## 📞 Support Resources
-
-- **Railway Docs:** https://docs.railway.app
-- **Railway Discord:** https://discord.gg/railway
-- **Your Deployment Guide:** See `DEPLOYMENT_GUIDE.md` in this repo
-
----
-
-## ✅ Final Checklist Before Going Live
-
-- [ ] All code changes committed and pushed to GitHub
-- [ ] Railway project created and linked to GitHub repo
-- [ ] All environment variables set (especially `GEMINI_API_KEY`)
-- [ ] Persistent volume configured for `/app/public/gallery`
-- [ ] Build completed successfully in Railway
-- [ ] Website loads and all features work
-- [ ] Admin panel login works
-- [ ] Image upload/delete works
-- [ ] AI assistant responds
-- [ ] Custom domain configured (if applicable)
-- [ ] SSL certificate active (green padlock in browser)
-
-**You're ready to deploy!** 🚀
+To restore, stop writes, preserve the current database, copy a selected completed snapshot into an empty recovery volume as enquiries.sqlite, then start the isolated service. Check database integrity, recent references, private notes and gallery images. Reconcile requests received after the snapshot before switching production over.

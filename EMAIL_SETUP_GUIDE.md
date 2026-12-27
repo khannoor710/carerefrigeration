@@ -1,3 +1,5 @@
+> Historical notes only. Use the [current Railway checklist](RAILWAY_DEPLOYMENT.md) for this release.
+
 # 📧 Email Functionality - Complete Setup Guide
 
 ## ✅ Features Added

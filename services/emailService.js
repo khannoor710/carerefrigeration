@@ -1,5 +1,7 @@
 import { createTransport } from 'nodemailer';
 import { Resend } from 'resend';
+import {staging} from '../loadEnv.js';
+const prefix=staging?'[STAGING TEST] ':'';
 
 /**
  * Email Service for Care Refrigeration
@@ -202,14 +204,13 @@ function generateCustomerEmailHTML(name, appliance, issue, confirmationMessage, 
           <div class="contact-info">
             <h4>📞 Need Immediate Assistance?</h4>
             <p><strong>Phone:</strong> +91 9819 124 194</p>
-            <p><strong>Email:</strong> info@carerefrigeration.com</p>
+            <p><strong>Email:</strong> asadcare94@gmail.com</p>
             <p><strong>Address:</strong> Mumbai, Maharashtra, India</p>
           </div>
           
           <p style="margin-top: 30px; color: #666; font-size: 14px;">
             <strong>What happens next?</strong><br>
-            Our technical team will review your request and contact you within 2-3 business hours 
-            to schedule a convenient appointment time. Please keep your phone handy!
+            ${staging?'This is a test. No callback or visit is scheduled.':'Our technical team will review your request and contact you within 2-3 business hours to arrange a visit.'}
           </p>
         </div>
         
@@ -217,7 +218,7 @@ function generateCustomerEmailHTML(name, appliance, issue, confirmationMessage, 
           <p>Thank you for choosing Care Refrigeration!</p>
           <p>
             <a href="tel:+919819124194">Call Us</a> | 
-            <a href="mailto:info@carerefrigeration.com">Email Us</a>
+            <a href="mailto:asadcare94@gmail.com">Email Us</a>
           </p>
           <p style="margin-top: 15px; font-size: 12px; color: #999;">
             This is an automated confirmation email. Please do not reply to this email.
@@ -403,13 +404,12 @@ function generateBusinessEmailHTML(name, appliance, issue, phone, email, booking
           </div>
           
           <div class="urgent-notice">
-            <h4>⏰ Response Required</h4>
-            <p>Please contact the customer within <strong>2-3 business hours</strong> to schedule their appointment.</p>
+            ${staging?'<h4>Test request. No action required.</h4>':'<h4>Response required</h4><p>Please contact the customer within 2-3 business hours.</p>'}
           </div>
           
           <div class="action-buttons">
-            ${phone ? `<a href="tel:${phone}">📞 Call Customer</a>` : ''}
-            ${email ? `<a href="mailto:${email}">✉️ Email Customer</a>` : ''}
+            ${!staging && phone ? `<a href="tel:${phone}">📞 Call Customer</a>` : ''}
+            ${!staging && email ? `<a href="mailto:${email}">✉️ Email Customer</a>` : ''}
           </div>
         </div>
         
@@ -429,7 +429,8 @@ function generateBusinessEmailHTML(name, appliance, issue, phone, email, booking
  * Send confirmation email to customer
  */
 export async function sendCustomerEmail(customerData) {
-  const { name, email, appliance, issue, confirmationMessage, bookingRef } = customerData;
+  const { name, appliance, issue, confirmationMessage, bookingRef } = customerData;
+  const email = staging && customerData.email ? process.env.STAGING_INBOX : customerData.email;
   
   if (!email) {
     console.log('⚠️  No customer email provided. Skipping customer email.');
@@ -442,12 +443,12 @@ export async function sendCustomerEmail(customerData) {
       const { data, error } = await resend.emails.send({
         from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
         to: email,
-        subject: `Service Request Confirmed - ${bookingRef}`,
+        subject: `${prefix}Service Request Received - ${bookingRef}`,
         html: generateCustomerEmailHTML(name, appliance, issue, confirmationMessage, bookingRef),
       });
 
       if (error) {
-        console.error('❌ Resend error:', error);
+        console.error('❌ Resend error:', error?.name || 'Provider error');
         return {
           success: false,
           error: error.message,
@@ -462,7 +463,7 @@ export async function sendCustomerEmail(customerData) {
         message: 'Confirmation email sent to customer'
       };
     } catch (error) {
-      console.error('❌ Error sending customer email:', error);
+      console.error('❌ Error sending customer email:', error?.name || 'Provider error');
       return {
         success: false,
         error: error.message,
@@ -483,7 +484,7 @@ export async function sendCustomerEmail(customerData) {
     const mailOptions = {
       from: `"Care Refrigeration" <${process.env.EMAIL_USER || 'noreply@carerefrigeration.com'}>`,
       to: email,
-      subject: `Service Request Confirmed - ${bookingRef}`,
+      subject: `${prefix}Service Request Received - ${bookingRef}`,
       html: generateCustomerEmailHTML(name, appliance, issue, confirmationMessage, bookingRef),
       text: confirmationMessage, // Plain text fallback
     };
@@ -497,7 +498,7 @@ export async function sendCustomerEmail(customerData) {
       message: 'Confirmation email sent to customer'
     };
   } catch (error) {
-    console.error('❌ Error sending customer email:', error);
+    console.error('❌ Error sending customer email:', error?.name || 'Provider error');
     return { 
       success: false, 
       error: error.message,
@@ -510,7 +511,7 @@ export async function sendCustomerEmail(customerData) {
  * Send notification email to business owner
  */
 export async function sendBusinessEmail(bookingData) {
-  const businessEmail = process.env.BUSINESS_EMAIL;
+  const businessEmail = staging ? process.env.STAGING_INBOX : process.env.BUSINESS_EMAIL;
   
   if (!businessEmail) {
     console.log('⚠️  BUSINESS_EMAIL not configured. Skipping business notification.');
@@ -525,12 +526,12 @@ export async function sendBusinessEmail(bookingData) {
       const { data, error } = await resend.emails.send({
         from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
         to: businessEmail,
-        subject: `🚨 New Service Request - ${bookingRef}`,
+        subject: `${prefix}🚨 New Service Request - ${bookingRef}`,
         html: generateBusinessEmailHTML(name, appliance, issue, phone, email, bookingRef),
       });
 
       if (error) {
-        console.error('❌ Resend error:', error);
+        console.error('❌ Resend error:', error?.name || 'Provider error');
         return {
           success: false,
           error: error.message,
@@ -545,7 +546,7 @@ export async function sendBusinessEmail(bookingData) {
         message: 'Notification sent to business'
       };
     } catch (error) {
-      console.error('❌ Error sending business email:', error);
+      console.error('❌ Error sending business email:', error?.name || 'Provider error');
       return {
         success: false,
         error: error.message,
@@ -566,7 +567,7 @@ export async function sendBusinessEmail(bookingData) {
     const mailOptions = {
       from: `"Care Refrigeration System" <${process.env.EMAIL_USER || 'system@carerefrigeration.com'}>`,
       to: businessEmail,
-      subject: `🚨 New Service Request - ${bookingRef}`,
+      subject: `${prefix}🚨 New Service Request - ${bookingRef}`,
       html: generateBusinessEmailHTML(name, appliance, issue, phone, email, bookingRef),
       text: `New booking received!\n\nReference: ${bookingRef}\nCustomer: ${name}\nAppliance: ${appliance}\nIssue: ${issue}\n${phone ? `Phone: ${phone}` : ''}\n${email ? `Email: ${email}` : ''}`,
     };
@@ -580,7 +581,7 @@ export async function sendBusinessEmail(bookingData) {
       message: 'Notification sent to business'
     };
   } catch (error) {
-    console.error('❌ Error sending business email:', error);
+    console.error('❌ Error sending business email:', error?.name || 'Provider error');
     return { 
       success: false, 
       error: error.message,
@@ -593,25 +594,9 @@ export async function sendBusinessEmail(bookingData) {
  * Send both customer and business emails
  */
 export async function sendBookingEmails(bookingData) {
-  const results = {
-    customer: null,
-    business: null,
-  };
-  
-  // Send customer email
-  if (bookingData.email) {
-    results.customer = await sendCustomerEmail({
-      name: bookingData.name,
-      email: bookingData.email,
-      appliance: bookingData.appliance,
-      issue: bookingData.issue,
-      confirmationMessage: bookingData.confirmationMessage,
-      bookingRef: bookingData.bookingRef,
-    });
-  }
-  
-  // Send business notification
-  results.business = await sendBusinessEmail(bookingData);
-  
-  return results;
+  const [business, customer] = await Promise.allSettled([
+    sendBusinessEmail(bookingData),
+    bookingData.email ? sendCustomerEmail(bookingData) : null,
+  ]);
+  return {business:business.value,customer:customer.value};
 }

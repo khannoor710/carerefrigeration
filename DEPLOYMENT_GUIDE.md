@@ -1,3 +1,5 @@
+> Historical notes only. Use the [current Railway checklist](RAILWAY_DEPLOYMENT.md) for this release.
+
 # Gallery Management System - Deployment Guide
 
 This guide explains how to deploy the updated Care Refrigeration website with the new server-side image upload functionality.
@@ -394,7 +396,7 @@ npm run dev
 
 - **Main Website**: http://localhost:5173
 - **Admin Panel**: http://localhost:5173/admin
-- **Default Login**: admin / CareRefrig2024! (change in `.env.local`)
+- **Default Login**: admin / <set a unique server password> (change in `.env.local`)
 
 ## 🌐 Production Deployment
 
@@ -509,8 +511,8 @@ git push heroku main
 3. **Set Environment Variables** in Vercel:
    - `VITE_GEMINI_API_KEY`
    - `VITE_API_URL` (your Railway backend URL)
-   - `VITE_ADMIN_USERNAME`
-   - `VITE_ADMIN_PASSWORD`
+   - `ADMIN_USERNAME`
+   - `ADMIN_PASSWORD`
 
 #### Backend on Railway:
 
@@ -599,8 +601,8 @@ git push heroku main
    ```
    VITE_GEMINI_API_KEY=your_api_key
    VITE_API_URL=https://your-app.onrender.com
-   VITE_ADMIN_USERNAME=admin
-   VITE_ADMIN_PASSWORD=your_password
+   ADMIN_USERNAME=admin
+   ADMIN_PASSWORD=your_password
    ```
 
 4. **Deploy** - Gets custom URL like `your-app.netlify.app`
