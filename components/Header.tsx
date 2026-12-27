@@ -6,14 +6,15 @@ export const tel = 'tel:' + phone.replaceAll(' ', '');
 export const links = [
   ['home', 'Home'],
   ['services', 'Services'],
-  ['why-us', 'Why Us'],
+  ['booking', 'Book'],
   ['amc', 'AMC'],
   ['gallery', 'Gallery'],
   ['testimonials', 'Reviews'],
+  ['contact', 'Contact'],
 ];
 export function Brand({ close }: { close?: () => void }) {
   return (
-    <a onClick={close} href="#home" className="brand">
+    <a onClick={close} href="/" className="brand">
       <Snowflake size={44} strokeWidth={2.3} />
       <span>
         Care<small>Refrigeration</small>
@@ -38,7 +39,11 @@ export default function Header() {
         <Brand close={close} />
         <nav className={open ? 'opened' : ''}>
           {links.map(([id, label]) => (
-            <a onClick={close} key={id} href={'#' + id}>
+            <a
+              onClick={close}
+              key={id}
+              href={id === 'home' ? '/' : id === 'amc' ? '/annual-maintenance-contract' : '#' + id}
+            >
               {label}
             </a>
           ))}

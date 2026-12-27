@@ -7,7 +7,7 @@
     "dev": "vite",
     "server": "node server.js",
     "dev:all": "concurrently \"npm run server\" \"npm run dev\"",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && vite build --ssr render.tsx --outDir dist-ssr && node dist-ssr/render.js",
     "start": "node server.js",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",

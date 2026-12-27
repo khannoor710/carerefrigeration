@@ -1,9 +1,16 @@
+import Report from './Report';
 import { useState, useEffect } from 'react';
 import AdminLogin from './AdminLogin';
 import AdminGalleryManager from './AdminGalleryManager';
 import { RefreshCw, LogOut, Phone, Search } from 'lucide-react';
 import './admin.css';
 type Entry = {
+  locality: string;
+  preferredDate: string;
+  preferredTime: string;
+  channel: string;
+  amount: number | null;
+  hasPhoto: number;
   ref: string;
   name: string;
   email: string;
@@ -19,6 +26,7 @@ type Entry = {
 };
 const statuses = ['New', 'Contacted', 'Scheduled', 'Completed', 'Cancelled'];
 function Editor({ entry, save }: { entry: Entry; save: (next: Entry) => void }) {
+  const [amount, changeAmount] = useState(entry.amount?.toString() || '');
   const [status, setStatus] = useState(entry.status);
   const [notes, setNotes] = useState(entry.notes);
   const [message, setMessage] = useState('');
@@ -29,7 +37,12 @@ function Editor({ entry, save }: { entry: Entry; save: (next: Entry) => void }) 
       const response = await fetch('/api/admin/enquiries/' + entry.ref, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, notes, version: entry.version }),
+        body: JSON.stringify({
+          status,
+          notes,
+          amount: amount === '' ? null : Number(amount),
+          version: entry.version,
+        }),
       });
       if (response.status === 401) return location.reload();
       if (!response.ok)
@@ -56,7 +69,38 @@ function Editor({ entry, save }: { entry: Entry; save: (next: Entry) => void }) 
         {entry.phone}
       </a>{' '}
       {entry.email && <a href={'mailto:' + entry.email}>{entry.email}</a>}
+      <a
+        target="_blank"
+        rel="noreferrer"
+        href={
+          'https://wa.me/' +
+          entry.phone.replace(/\D/g, '') +
+          '?text=' +
+          encodeURIComponent(
+            'Hello, this is Care Refrigeration regarding your ' +
+              entry.appliance +
+              ' request ' +
+              entry.ref +
+              '. When would be a good time to call?'
+          )
+        }
+      >
+        WhatsApp customer
+      </a>
       <h3>{entry.appliance}</h3>
+      <small>
+        {entry.locality || 'Area not provided'} · {entry.channel}
+      </small>
+      {(entry.preferredDate || entry.preferredTime) && (
+        <p>
+          Requested visit · {entry.preferredDate} {entry.preferredTime}
+        </p>
+      )}
+      {!!entry.hasPhoto && (
+        <a href={'/api/admin/enquiries/' + entry.ref + '/photo'} target="_blank" rel="noreferrer">
+          View appliance photo
+        </a>
+      )}
       <p>{entry.issue}</p>
       <small>
         Business email · {entry.businessMail} &nbsp; Customer email · {entry.customerMail}
@@ -74,6 +118,20 @@ function Editor({ entry, save }: { entry: Entry; save: (next: Entry) => void }) 
             <option key={s}>{s}</option>
           ))}
         </select>
+      </label>
+      <label>
+        Amount collected (₹)
+        <input
+          type="number"
+          min="0"
+          max="10000000"
+          step="1"
+          value={amount}
+          onChange={e => {
+            changeAmount(e.target.value);
+            setMessage('');
+          }}
+        />
       </label>
       <label>
         Private notes
@@ -98,6 +156,7 @@ function Editor({ entry, save }: { entry: Entry; save: (next: Entry) => void }) 
 export default function AdminPage() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [auth, setAuth] = useState<boolean | null>(null);
+  const [report, showReport] = useState(false);
   const [gallery, showGallery] = useState(false);
   const [filter, setFilter] = useState('');
   const [query, search] = useState('');
@@ -153,7 +212,7 @@ export default function AdminPage() {
   const matches = entries.filter(
     e =>
       (!filter || e.status === filter) &&
-      [e.ref, e.name, e.phone, e.email, e.appliance, e.issue]
+      [e.ref, e.name, e.phone, e.email, e.appliance, e.issue, e.locality]
         .join(' ')
         .toLowerCase()
         .includes(query.trim().toLowerCase())
@@ -166,7 +225,23 @@ export default function AdminPage() {
           <a href="/" aria-label="Website">
             Care Refrigeration
           </a>
-          <button onClick={() => showGallery(!gallery)}>{gallery ? 'Enquiries' : 'Gallery'}</button>
+          <button
+            onClick={() => {
+              showGallery(false);
+              showReport(!report);
+              if (!report) void load();
+            }}
+          >
+            {report ? 'Enquiries' : 'Insights'}
+          </button>
+          <button
+            onClick={() => {
+              showReport(false);
+              showGallery(!gallery);
+            }}
+          >
+            {gallery ? 'Enquiries' : 'Gallery'}
+          </button>
           <button onClick={logout}>
             <LogOut size={17} />
             Sign out
@@ -174,7 +249,9 @@ export default function AdminPage() {
         </div>
       </header>
       {error && <p role="alert">{error}</p>}
-      {gallery ? (
+      {report ? (
+        <Report entries={entries} />
+      ) : gallery ? (
         <AdminGalleryManager />
       ) : (
         <main className="wrap">

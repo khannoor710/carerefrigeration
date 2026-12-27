@@ -18,7 +18,14 @@ export async function generateBookingConfirmation(
   appliance: string,
   issue: string,
   requestKey: string,
-  website: string
+  website: string,
+  details: {
+    locality: string;
+    preferredDate: string;
+    preferredTime: string;
+    photo: string;
+    channel: string;
+  }
 ): Promise<string> {
   const apiUrl = `/api/ai/booking-confirmation`;
 
@@ -29,7 +36,7 @@ export async function generateBookingConfirmation(
         'Idempotency-Key': requestKey,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ name, email, phone, appliance, issue, website }),
+      body: JSON.stringify({ name, email, phone, appliance, issue, website, ...details }),
     });
 
     if (!response.ok) {

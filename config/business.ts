@@ -1,0 +1,12 @@
+export const BUSINESS = {
+  name: 'Care Refrigeration',
+  phoneDisplay: '+91 9819 124 194',
+  phoneHref: 'tel:+919819124194',
+  whatsappHref: 'https://wa.me/919819124194',
+  email: 'asadcare94@gmail.com',
+  address:
+    'Khandesh Sadabahar Society, Gilbert Hill Rd, Dhangar Wadi, Andheri West, Mumbai, Maharashtra 400058',
+  mapHref: 'https://share.google/QL9hjGHHUENfe5Vvp',
+  weekdayHours: '10:00 am–7:00 pm',
+  sundayHours: '10:00 am–2:00 pm',
+} as const;

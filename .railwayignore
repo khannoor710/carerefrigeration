@@ -13,3 +13,4 @@ backups
 .wrangler
 .dev.vars*
 .worker-dist
+dist-ssr

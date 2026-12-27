@@ -141,3 +141,75 @@
     padding: 15px;
   }
 }
+.detail input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #d2deea;
+  border-radius: 8px;
+  font-weight: 500;
+}
+.report section,
+.figures > div {
+  background: white;
+  border: 1px solid #dbe5f0;
+  padding: 20px;
+  border-radius: 14px;
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+.figures strong {
+  display: block;
+  font-size: clamp(18px, 2.2vw, 28px);
+  overflow-wrap: anywhere;
+}
+.tablewrap {
+  overflow-x: auto;
+}
+.report table {
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+}
+.report td,
+.report th,
+.report section p {
+  padding: 12px;
+  border-bottom: 1px solid #ebf0f4;
+}
+.report .pair {
+  margin-top: 16px;
+}
+.report section p {
+  display: flex;
+  justify-content: space-between;
+  text-transform: capitalize;
+  overflow-wrap: anywhere;
+  gap: 12px;
+}
+@media (max-width: 760px) {
+  .workspace .bar {
+    gap: 10px;
+    width: 94%;
+  }
+  .workspace .bar a {
+    font-size: 14px;
+    max-width: 92px;
+  }
+  .workspace .bar button {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .figures {
+    grid-template-columns: 1fr 1fr;
+  }
+  .figures > div {
+    padding: 13px;
+  }
+  .report .pair {
+    grid-template-columns: 100%;
+  }
+}

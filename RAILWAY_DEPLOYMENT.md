@@ -47,3 +47,9 @@ The app creates an online SQLite snapshot on startup and checks hourly for a new
 Enable scheduled Railway volume backups in the service Backups tab and maintain a separate restricted copy outside the volume. Snapshots contain private customer information. Test recovery on an isolated service with outbound email disabled.
 
 To restore, stop writes, preserve the current database, copy a selected completed snapshot into an empty recovery volume as enquiries.sqlite, then start the isolated service. Check database integrity, recent references, private notes and gallery images. Reconcile requests received after the snapshot before switching production over.
+
+## Search visibility and measurement
+
+The build writes the homepage, nine service pages, structured data and sitemap using https://www.carerefrigeration.com as the canonical site. Check the public business details in config/business.ts before publishing. Staging and admin must remain excluded from indexing. Never submit the staging sitemap to Google.
+
+For optional Search Console HTML verification, provide the production verification meta tag content as GOOGLE_SITE_VERIFICATION at build time and rebuild. The reporting dashboard is first-party. It works without Google Analytics credentials. The approved price list and warranty terms should be confirmed before replacing the quote request language.

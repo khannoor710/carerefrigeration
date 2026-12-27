@@ -1,3 +1,4 @@
+import { pages } from './config/catalog.js';
 import { directory, production, validateConfig, staging } from './loadEnv.js';
 import express from 'express';
 import multer from 'multer';
@@ -14,6 +15,7 @@ const app = express();
 const db = openStore();
 const dist = fileURLToPath(new URL('./dist/', import.meta.url));
 if (production) accessSync(join(dist, 'index.html'), constants.R_OK);
+app.use('/api/ai/booking-confirmation', express.json({ limit: '210kb' }));
 app.use(express.json({ limit: '20kb' }));
 setup(app, db);
 await setupGallery(app, db);
@@ -30,17 +32,22 @@ app.get('/healthz', (req, res) => {
 });
 app.use('/api', (req, res) => res.sendStatus(404));
 if (production) {
-  if (staging) {
-    const banner =
-      '<div style="padding:9px;text-align:center;background:#ffeda8;color:#132c49;font-weight:bold">Staging · Test bookings only · No real visits</div>';
-    const html = readFileSync(join(dist, 'index.html'), 'utf8').replace(
-      '<div id="root">',
-      banner + '<div id="root">'
-    );
-    app.get(['/', '/index.html', '/admin', '/admin/'], (req, res) => res.type('html').send(html));
-  }
-  app.use(express.static(dist));
-  app.get(['/admin', '/admin/'], (req, res) => res.sendFile(join(dist, 'index.html')));
+  const serve = (routes, file) => {
+    let html = readFileSync(join(dist, file), 'utf8');
+    if (staging)
+      html = html.replace(
+        '<div id="root">',
+        '<div style="padding:8px;text-align:center;background:#ffeda8;color:#132c49;font-weight:bold">Staging · Test bookings only · No real visits</div><div id="root">'
+      );
+    app.get(routes, (req, res) => res.type('html').send(html));
+  };
+  serve(['/', '/index.html'], 'index.html');
+  serve(['/admin', '/admin.html'], 'admin.html');
+  for (const { slug } of pages)
+    serve(['/' + slug, '/' + slug + '/index.html'], slug + '/index.html');
+  if (staging)
+    app.get('/robots.txt', (req, res) => res.type('text').send('User-agent: *\nDisallow: /\n'));
+  app.use(express.static(dist, { index: false, redirect: false }));
 }
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
