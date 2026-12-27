@@ -1,10 +1,47 @@
-# Moving staging to Cloudflare
+# Cloudflare staging
 
-**Feasible after an API and database migration.** Keep the Railway test service available until the separate Cloudflare test environment passes the same checks. The current Cloudflare staging Worker uses an earlier schema, gate and disabled mail. Its health check alone does not demonstrate support for the new admin tools.
+[Preview](https://care-refrigeration-staging.khannoor710.workers.dev/) · [Admin](https://care-refrigeration-staging.khannoor710.workers.dev/admin)
 
-1. Back up both staging databases. Inventory the staging Worker, D1 bindings and asset routes independently of production. Build the React assets from this branch. Keep indexing disabled and use separate secrets and admin sessions.
-2. Adapt the Express endpoints and synchronous Node SQLite calls to the Worker request handler and D1. Extend staging migrations for attribution, insights, appointment conflict checks, technicians, service history, contracts, visit records, preferences and reminder logs. Use conditional writes and [atomic D1 batches](https://developers.cloudflare.com/d1/worker-api/d1-database/) with rollback on conflicts. Test concurrent edits and double bookings.
-3. Reconcile the two gallery formats. Preserve authenticated access and expiry for private enquiry pictures. Test upload and storage limits. Replace filesystem snapshots, in-memory sessions and process-local throttles with equivalents that survive Worker invocations.
-4. Import a test snapshot, excluding credentials and sessions. Compare row counts, references, attachments and sample histories. Keep email disabled during import. Restore only the approved staging inbox for delivery checks, keep WhatsApp in preview and validate login, logout, booking, dispatch, contract renewals and cancellation.
-5. Replace the process timer with a [Worker Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Preserve the delivery ledger and claim each reminder once. Run only one email scheduler during handover. Verify missed runs, duplicate suppression and opt-outs. Compare actual D1 usage and Worker CPU with the account limits.
-6. Switch the staging link after verification. Keep a rollback snapshot and reconcile intervening writes before falling back. The public website, production database and DNS need no changes for this test.
+Use the existing staging admin login. The site is public for sample data and requests search engines to skip it. This branch targets the staging Worker and its own D1 database only. It has no custom-domain routes or production bindings. Keep the production Worker, its secrets and its database separate.
+
+## Develop and test
+
+Use Node 24. Create a private, ignored `.dev.vars` file with ADMIN_USERNAME and a unique ADMIN_PASSWORD of at least 16 characters. Local delivery defaults to disabled. Use synthetic data.
+
+```sh
+npm ci
+npm run lint
+npm test
+npm run cf:check
+npx wrangler d1 migrations apply DB --local
+npm run cf:preview
+```
+
+Restart the preview after rebuilding the assets. Use Wrangler's local scheduled-event tester to invoke the reminder check. The D1 integration test runs against a disposable local database with mocked mail.
+
+## Release
+
+- Confirm the Worker and database are both named `care-refrigeration-staging`. Check the D1 ID against the account and confirm there are no routes. Verify the active Worker version and back up D1 outside the checkout before schema changes. Treat database exports as private customer information.
+- Keep the six secrets ADMIN_USERNAME, ADMIN_PASSWORD, RESEND_API_KEY, EMAIL_FROM, STAGING_INBOX and BUSINESS_EMAIL on the staging Worker. The two inbox variables must equal the same approved test address. Validate their values privately before enabling email. Never put them in wrangler.json or client code.
+- Review and apply only pending migrations. Build from a tested staging checkout. The release below enables the existing staging secrets. Use MAIL_DISABLED:1 to prevent all outbound mail.
+
+```sh
+npx wrangler d1 migrations list DB --remote
+npx wrangler d1 migrations apply DB --remote
+npm run cf:check
+npx wrangler deploy --config wrangler.json --var APP_MODE:staging --var MAIL_DISABLED:0
+```
+
+Check /healthz, /api/booking-options, the six gallery images and the ten public pages. Confirm private API requests return 401 before sign-in and after sign-out. Check a sample booking, including its reference, both notification statuses, previous enquiries, contact settings and technician scheduling.
+
+## Data and scheduled tasks
+
+The one-time transfer merged the Railway staging snapshot into the older Cloudflare staging database. It retained both original enquiries, source activity and the reminder ledger. Six default gallery images ship as static assets. The transfer excluded sessions, rate-limit buckets and credentials. Do not repeat the import against the migrated database. The offline converter in scripts/staging-transfer.js expects a pre-migration export and an empty operations schema after applying the second migration. It stops on incompatible galleries, large attachments or active delivery settings.
+
+A [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/) runs every five minutes. Check **Retention** for the last successful run. A new schedule can take up to 15 minutes to propagate. Rescheduling or cancelling updates eligibility. D1 checks for conflicting writes in an [atomic batch](https://developers.cloudflare.com/d1/worker-api/d1-database/) and claims one email per reminder key. Only approved staging email is possible. WhatsApp stays in preview. The Worker removes expired photos and prunes activity older than 90 days.
+
+## Rollback
+
+The standalone service under scripts/railway-staging serves the original Railway staging URL after cutover. It redirects page visits and rejects writes. It never opens the mounted database. Retain the Railway volume until rollback is no longer needed.
+
+For a Worker regression, revert the staging Worker version and check its secrets and Cron settings separately. Prefer a forward fix for data changes. Before any switch back to Railway, pause the Cloudflare schedule, disable mail, save an updated D1 export and reconcile all new enquiries, attachments, changes and delivery keys with the saved volume. Test the Phase 5 release with outbound mail disabled first. Never run both mail schedulers against copies of the same records.

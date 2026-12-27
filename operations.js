@@ -1,19 +1,5 @@
-import { statuses, durations, minute, displayTime } from './dispatch.js';
-
-class Problem extends Error {
-  constructor(message, code = 400) {
-    super(message);
-    this.code = code;
-  }
-}
-const nameOf = value => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '');
-const optionalDate = value =>
-  value === null ||
-  (Number.isSafeInteger(value) &&
-    value > 0 &&
-    value % minute === 0 &&
-    value < Date.UTC(2100, 0, 1));
-const active = status => !['Completed', 'Cancelled'].includes(status);
+import { jobChange, Problem, nameOf } from './jobRules.js';
+import { minute } from './dispatch.js';
 const columns = `ref,created,name,phone,email,appliance,issue,status,notes,version,businessMail,customerMail,
  locality,preferredDate,preferredTime,channel,amount,photo IS NOT NULL AS hasPhoto,
  technicianId,visitAt,duration,followUpAt,followUpNote,completedAt`;
@@ -127,92 +113,34 @@ export function setupOperations(app, db) {
     write(req => {
       const old = get.get(req.params.ref);
       if (!old) throw new Problem('Enquiry not found.', 404);
+
+      const data = req.body || {};
+      const id = data.technicianId === undefined ? old.technicianId : data.technicianId;
+      const member = Number.isSafeInteger(id) ? tech.get(id) : null;
+      const at = data.visitAt === undefined ? old.visitAt : data.visitAt;
+      const length = data.duration ?? old.duration;
+      const clash =
+        member && Number.isSafeInteger(at) && Number.isSafeInteger(length)
+          ? db
+              .prepare(
+                "SELECT ref FROM enquiries WHERE technicianId=? AND status='Scheduled' AND ref<>? AND visitAt<? AND visitAt+duration*60000>? LIMIT 1"
+              )
+              .get(id, old.ref, at + length * minute, at)
+          : null;
       const {
+        status,
+        notes,
+        amount,
+        technicianId,
+        duration,
+        visitAt,
+        followUpAt,
+        followUpNote,
+        completedAt,
+        changes,
         version,
-        status = old.status,
-        notes = old.notes,
-        amount = old.amount,
-        technicianId = old.technicianId,
-        duration = old.duration,
-      } = req.body || {};
-      let {
-        visitAt = old.visitAt,
-        followUpAt = old.followUpAt,
-        followUpNote = old.followUpNote,
-      } = req.body || {};
-      if (!Number.isSafeInteger(version)) throw new Problem('Missing record version.');
-      if (version !== old.version)
-        throw new Problem('This request changed elsewhere. Refresh before editing.', 409);
-      if (
-        !statuses.includes(status) ||
-        typeof notes !== 'string' ||
-        notes.length > 3000 ||
-        (amount != null && (!Number.isSafeInteger(amount) || amount < 0 || amount > 10000000))
-      )
-        throw new Problem('Check status, notes and amount. Enter whole rupees.');
-      if (
-        !durations.includes(duration) ||
-        !optionalDate(visitAt) ||
-        !optionalDate(followUpAt) ||
-        typeof followUpNote !== 'string' ||
-        followUpNote.length > 300
-      )
-        throw new Problem('Check the dates, duration and follow-up note.');
+      } = jobChange(old, data, member, clash);
       const now = Date.now();
-      const person = Number.isSafeInteger(technicianId) ? tech.get(technicianId) : null;
-      if (
-        technicianId !== null &&
-        (!person || (!person.active && (active(status) || old.technicianId !== technicianId)))
-      )
-        throw new Problem('Choose an active technician.');
-      if (status === 'Scheduled') {
-        if (!person || !visitAt)
-          throw new Problem('Select a technician and a visit date and time.');
-        if ((old.status !== status || old.visitAt !== visitAt) && visitAt <= now)
-          throw new Problem('Choose a future appointment time.');
-        const conflict = db
-          .prepare(
-            `SELECT ref FROM enquiries WHERE technicianId=? AND status='Scheduled' AND ref<>?
- AND visitAt<? AND visitAt+duration*60000>? LIMIT 1`
-          )
-          .get(technicianId, old.ref, visitAt + duration * minute, visitAt);
-        if (conflict)
-          throw new Problem(
-            'Technician already booked for ' + conflict.ref + '. Change the time or technician.',
-            409
-          );
-      } else if (active(status)) {
-        if (visitAt && visitAt !== old.visitAt)
-          throw new Problem('Set the status to Scheduled to reserve a visit.');
-        visitAt = null;
-      } else if (visitAt !== old.visitAt) {
-        throw new Problem('Save the visit before closing the enquiry.');
-      }
-      if (status === 'Cancelled') followUpAt = null;
-      if (!followUpAt) followUpNote = '';
-      if (followUpAt !== old.followUpAt && followUpAt && followUpAt <= now)
-        throw new Problem('Choose a future follow-up time.');
-      const completedAt =
-        status === 'Completed' ? (old.status === 'Completed' ? old.completedAt : now) : null;
-      const changes = [];
-      if (status !== old.status) changes.push(old.status + ' → ' + status);
-      if (technicianId !== old.technicianId)
-        changes.push(person ? 'Assigned to ' + person.name : 'Technician unassigned');
-      if (visitAt !== old.visitAt || (visitAt && duration !== old.duration))
-        changes.push(
-          visitAt ? 'Visit · ' + displayTime(visitAt) + ' · ' + duration + ' min' : 'Visit cleared'
-        );
-      if (old.followUpAt !== followUpAt || old.followUpNote !== followUpNote)
-        changes.push(
-          followUpAt
-            ? 'Follow-up · ' + displayTime(followUpAt) + (followUpNote ? ' · ' + followUpNote : '')
-            : (status === 'Cancelled' ? 'Follow-up cancelled' : 'Follow-up closed') +
-                (old.followUpNote ? ' · ' + old.followUpNote : '')
-        );
-      if (notes !== old.notes) changes.push(notes ? 'Notes · ' + notes : 'Notes cleared');
-      if (amount !== old.amount)
-        changes.push(amount === null ? 'Amount cleared' : 'Collected ₹' + amount);
-      if (old.duration !== duration && !visitAt) changes.push('Duration · ' + duration + ' min');
       if (changes.length) {
         book.run(
           status,

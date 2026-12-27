@@ -1,10 +1,37 @@
 import { GalleryImage } from '../types';
 
-export async function getGalleryImages(): Promise<(GalleryImage & { id: string })[]> {
-  const response = await fetch('/api/gallery');
+export async function getGalleryImages(latest = false): Promise<(GalleryImage & { id: string })[]> {
+  const response = await fetch(latest ? '/api/gallery?latest=6' : '/api/gallery');
   if (!response.ok) throw Error('Failed to fetch gallery images');
   return (await response.json()).images;
 }
+// Keep the original 10 MB file picker limit. Send only the resized photo to D1.
+async function resizePhoto(file: File): Promise<Blob> {
+  const source = new Image();
+  source.src = URL.createObjectURL(file);
+  try {
+    await source.decode();
+    const w = source.naturalWidth,
+      h = source.naturalHeight;
+    if (!w || !h || w * h > 32000000) throw Error('Choose a valid image up to 32 megapixels.');
+    const scale = Math.min(1, 960 / Math.max(w, h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw Error('Image resizing is unavailable in this browser.');
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const encode = (type: string) =>
+      new Promise<Blob | null>(resolve => canvas.toBlob(resolve, type, 0.8));
+    let blob = await encode('image/webp');
+    if (blob?.type !== 'image/webp') blob = await encode('image/jpeg');
+    if (!blob || blob.size > 1500000) throw Error('Please choose a smaller image.');
+    return blob;
+  } finally {
+    URL.revokeObjectURL(source.src);
+  }
+}
+
 /**
  * Upload a new image to the server
  */
@@ -17,7 +44,8 @@ export const uploadGalleryImage = async (
 
   try {
     const formData = new FormData();
-    formData.append('image', file);
+    const photo = await resizePhoto(file);
+    formData.append('image', photo, photo.type === 'image/webp' ? 'photo.webp' : 'photo.jpg');
     formData.append('title', title);
     formData.append('alt', alt);
 

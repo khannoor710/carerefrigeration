@@ -33,6 +33,7 @@ type Action = 'new' | 'renew' | 'reschedule' | 'visit' | 'cancel';
 type Editor = { action: Action; contract?: Contract };
 type DeskData = {
   mode: string;
+  lastTick?: number | null;
   contracts: Contract[];
   visits: { contractId: string; sequence: number; serviced: string; notes: string }[];
   preferences: { ref: string; enabled: number; changed: number }[];
@@ -614,6 +615,13 @@ export function CareDesk({ view, entries, open, now, revision, dirty }: Props) {
           ['Upcoming reminders', next.filter(n => n.due > now).length],
         ]}
       />
+      {data.lastTick !== undefined && (
+        <p className="subtitle">
+          {data.lastTick
+            ? 'Last automatic reminder check · ' + displayTime(data.lastTick) + ' IST'
+            : 'Waiting for the first automatic reminder check.'}
+        </p>
+      )}
       <div className="filters">
         {['Customers', 'Reminder queue', 'Activity'].map(label => (
           <button

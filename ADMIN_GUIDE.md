@@ -6,6 +6,10 @@ The inbox lists new requests first by creation time. Search by reference, name, 
 
 A reference confirms a saved enquiry. Arrange the appointment separately. Mail status shows provider acceptance, not final delivery. Check the inbox even if emails fail. Unknown means a send was interrupted. Contact customers directly when needed.
 
+## Cloudflare staging
+
+Use the [Cloudflare staging dashboard](https://care-refrigeration-staging.khannoor710.workers.dev/admin). Use sample information only. The Worker stores staging data in D1. See [staging release and recovery](CLOUDFLARE_STAGING.md) for backups, local testing and rollback.
+
 ## Railway hosting
 
 Use one server instance with Node 24, HTTPS and NODE_ENV=production. Set TRUST_PROXY=1 only behind one trusted reverse proxy that overwrites forwarded headers. Set DATA_DIR to a private persistent volume outside the project and web roots. Default storage is ~/.local/share/care-refrigeration/enquiries.sqlite. Back up using SQLite backup tooling and restrict access to customer data. Gallery uploads and their metadata share the SQLite database. See [Railway backups and restoration](RAILWAY_DEPLOYMENT.md). Sessions and request limits are in memory and restart with the server. Sign out on shared devices. Sessions expire after eight hours.
@@ -55,6 +59,6 @@ Open **Reminder queue** to review messages and **Activity** for the latest 100 e
 | AMC service | 3 days before due date | 7 days after due date or end of coverage, whichever is earlier |
 | AMC renewal | 30 and 7 days before expiry | End of coverage. The 7-day reminder replaces any unsent 30-day reminder |
 
-Plan reminders use 10 am in Mumbai and begin no earlier than coverage. The single Railway instance checks on startup and every minute while running. [Railway Free services sleep when idle](https://docs.railway.com/pricing/free-plan). During sleep, checks pause. On wake, the server catches up only within the windows above. Staging can therefore miss a reminder. Use an independent scheduler before relying on timely delivery.
+Plan reminders use 10 am in Mumbai and begin no earlier than coverage. Cloudflare checks every five minutes, even with no browser open. **Retention** shows the last successful check. The legacy Node server only checks while it is running.
 
-The staging limit is 20 distinct reminder emails in a rolling 24 hours, including manual tests. Transient automated delivery failures retry after at least 15 minutes, up to three attempts within 23 hours, using the same provider key. Changing a date or disabling a preference suppresses further attempts for the old schedule. Accepted messages cannot be recalled. The SQLite backup includes contracts, visit records, preferences and reminder history.
+The staging limit is 20 distinct reminder emails in a rolling 24 hours, including manual tests. Transient automated delivery failures retry after at least 15 minutes, up to three attempts within 23 hours, using the same provider key. Changing a date or disabling a preference suppresses further attempts for the old schedule. Accepted messages cannot be recalled. The database backup includes contracts, visit records, preferences and reminder history.
