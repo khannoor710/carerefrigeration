@@ -27,7 +27,9 @@ Set MAIL_DISABLED=1 only for a preview. Remove it for production. No secret shou
 
 ## Staging notifications
 
-Use a separate service and volume. Set APP_MODE=staging, STAGING_INBOX and BUSINESS_EMAIL to the same approved test address, and STAGING_PASSWORD to a unique random password of at least 20 characters distinct from ADMIN_PASSWORD. Use the username `tester` at the browser prompt. Sign in separately at /admin. Keep /healthz accessible for the Railway health check.
+Use a separate service and volume. Set APP_MODE=staging. Set STAGING_INBOX and BUSINESS_EMAIL to the same approved test address. Set STAGING_PUBLIC=1 on the staging service to allow visitors to view the site and submit test bookings without a password. Admin access still requires the existing credentials at /admin.
+
+For private previews, omit STAGING_PUBLIC and set STAGING_PASSWORD to a unique random password of at least 20 characters distinct from ADMIN_PASSWORD. Use the username `tester` at the browser prompt. Keep /healthz accessible for the Railway health check.
 
 Keep MAIL_DISABLED=1 until ready to test delivery. With Resend configured, set MAIL_DISABLED=0 on staging and submit one booking with an email address. Both notifications go to the approved inbox and carry the [STAGING TEST] prefix. Match the reference in the inbox to the saved enquiry.
 

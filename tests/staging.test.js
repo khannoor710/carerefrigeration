@@ -5,13 +5,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { once } from 'node:events';
 import express from 'express';
 
-test('staging requires authentication and redirects both notifications to one test inbox', async t => {
-  const password = randomUUID();
+test('public staging protects admin and restricts both notifications to one inbox', async t => {
+  delete process.env.STAGING_PASSWORD;
   const inbox = 'approved@example.test';
   Object.assign(process.env, {
     NODE_ENV: 'production',
     APP_MODE: 'staging',
-    STAGING_PASSWORD: password,
+    STAGING_PUBLIC: '1',
     ADMIN_PASSWORD: randomUUID(),
     TRUST_PROXY: '1',
     STAGING_INBOX: inbox,
@@ -45,13 +45,28 @@ test('staging requires authentication and redirects both notifications to one te
   });
   const base = 'http://127.0.0.1:' + server.address().port;
   const headers = { 'X-Forwarded-Proto': 'https', 'Content-Type': 'application/json' };
-  const auth = {
-    ...headers,
-    authorization: 'Basic ' + Buffer.from('tester:' + password).toString('base64'),
-  };
   assert.equal((await localFetch(base + '/healthz')).status, 200);
-  assert.equal((await localFetch(base + '/', { headers })).status, 401);
-  assert.equal((await localFetch(base + '/api/admin/enquiries', { headers: auth })).status, 401);
+  const options = await localFetch(base + '/api/booking-options', { headers });
+  assert.equal(options.status, 200);
+  assert.equal(options.headers.get('www-authenticate'), null);
+  assert.match(options.headers.get('x-robots-tag'), /noindex/);
+  assert.equal((await localFetch(base + '/api/booking-options')).status, 403);
+  for (const path of ['/api/admin/enquiries', '/api/admin/session']) {
+    const response = await localFetch(base + path, { headers });
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('www-authenticate'), null);
+  }
+  const login = await localFetch(base + '/api/admin/login', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ username: 'admin', password: process.env.ADMIN_PASSWORD }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const inboxResponse = await localFetch(base + '/api/admin/enquiries', {
+    headers: { ...headers, cookie },
+  });
+  assert.equal(inboxResponse.status, 200);
   const api = base + '/api/ai/booking-confirmation';
   const params = {
     method: 'POST',
@@ -64,9 +79,7 @@ test('staging requires authentication and redirects both notifications to one te
       issue: 'Test request',
     }),
   };
-  assert.equal((await localFetch(api, params)).status, 401);
-  assert.equal(deliveries.length, 0);
-  const result = await localFetch(api, { ...params, headers: auth });
+  const result = await localFetch(api, params);
   assert.equal(result.status, 201);
   const receipt = await result.json();
   assert.match(receipt.confirmation, /No visit/);

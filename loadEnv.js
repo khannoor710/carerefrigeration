@@ -9,6 +9,7 @@ if (!process.env.RAILWAY_ENVIRONMENT_ID && process.env.NODE_ENV !== 'production'
 const env = process.env;
 export const railway = Boolean(env.RAILWAY_ENVIRONMENT_ID);
 export const staging = env.APP_MODE === 'staging' || env.RAILWAY_SERVICE_NAME === 'care-staging';
+export const privateStaging = staging && env.STAGING_PUBLIC !== '1';
 export const production = railway || env.NODE_ENV === 'production';
 export const directory = resolve(
   env.DATA_DIR ||
@@ -25,9 +26,10 @@ export const mailDisabled = env.MAIL_DISABLED === '1' || (!production && !localP
 export function validateConfig() {
   if (staging) {
     if (
-      !env.STAGING_PASSWORD ||
-      env.STAGING_PASSWORD.length < 20 ||
-      env.STAGING_PASSWORD === env.ADMIN_PASSWORD
+      privateStaging &&
+      (!env.STAGING_PASSWORD ||
+        env.STAGING_PASSWORD.length < 20 ||
+        env.STAGING_PASSWORD === env.ADMIN_PASSWORD)
     )
       throw Error('Staging needs a separate private access password.');
     if (

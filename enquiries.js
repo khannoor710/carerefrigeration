@@ -1,4 +1,4 @@
-import { production, behindProxy, mailDisabled, staging } from './loadEnv.js';
+import { production, behindProxy, mailDisabled, staging, privateStaging } from './loadEnv.js';
 import createStore from 'memorystore';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import session from 'express-session';
@@ -59,14 +59,14 @@ export function setup(app, db) {
   );
   if (behindProxy) app.set('trust proxy', 1);
   if (staging) {
-    const expected = digest(
-      'Basic ' + Buffer.from('tester:' + process.env.STAGING_PASSWORD).toString('base64')
-    );
+    const expected = privateStaging
+      ? digest('Basic ' + Buffer.from('tester:' + process.env.STAGING_PASSWORD).toString('base64'))
+      : null;
     app.use((req, res, next) => {
       res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'private, no-store' });
       if (req.path === '/healthz' && req.method === 'GET') return next();
       if (production && !req.secure) return res.sendStatus(403);
-      if (!timingSafeEqual(expected, digest(req.get('authorization') || ''))) {
+      if (expected && !timingSafeEqual(expected, digest(req.get('authorization') || ''))) {
         res.set('WWW-Authenticate', 'Basic realm="Care staging"');
         return res.sendStatus(401);
       }
