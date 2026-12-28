@@ -4,6 +4,8 @@
 
 ## Production build
 
+Cloudflare Workers Builds watches pushes to main and deploys each successful build to the production Worker. Check the commit's Cloudflare build status on GitHub and the active version under Deployments in the Cloudflare dashboard. The staging Worker has its own release process.
+
 Use Node 24 and the committed lockfile. Production uses wrangler.json. Testing runs against temporary databases and mocked mail. The production build includes the public sitemap and robots.txt. The admin page stays excluded from indexing.
 
 | Setting | Value |
