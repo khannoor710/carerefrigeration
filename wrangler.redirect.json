@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "care-refrigeration-redirect",
+  "main": "worker/redirect.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "carerefrigeration.com/*", "zone_name": "carerefrigeration.com" },
+    { "pattern": "http://www.carerefrigeration.com/*", "zone_name": "carerefrigeration.com" }
+  ]
+}

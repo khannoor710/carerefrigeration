@@ -1,60 +1,36 @@
 import { GalleryImage } from '../types';
 
-/**
- * Get the API base URL based on environment
- */
-function getApiBaseUrl(): string {
-  // In development, use localhost backend
-  if (import.meta.env.DEV) {
-    return 'http://localhost:3001';
-  }
-  // In production, use same origin (Railway serves both frontend and backend)
-  return '';
+export async function getGalleryImages(latest = false): Promise<(GalleryImage & { id: string })[]> {
+  const response = await fetch(latest ? '/api/gallery?latest=6' : '/api/gallery');
+  if (!response.ok) throw Error('Failed to fetch gallery images');
+  return (await response.json()).images;
 }
-
-/**
- * Get all gallery images from the server
- */
-export const getGalleryImages = async (): Promise<GalleryImage[]> => {
-  const apiUrl = `${getApiBaseUrl()}/api/gallery`;
-  
+// Keep the original 10 MB file picker limit. Send only the resized photo to D1.
+async function resizePhoto(file: File): Promise<Blob> {
+  const source = new Image();
+  source.src = URL.createObjectURL(file);
   try {
-    const response = await fetch(apiUrl);
-    if (!response.ok) {
-      throw new Error('Failed to fetch gallery images');
-    }
-    const data = await response.json();
-    
-    // Return latest 6 images
-    return data.images.slice(0, 6);
-  } catch (error) {
-    console.error('Error loading gallery images:', error);
-    
-    // Return default images if API fails
-    return [
-      {
-        src: '/gallery/AC Unit Servicing.png',
-        title: 'AC Unit Servicing',
-        alt: 'Professional technician servicing an air conditioner unit.'
-      },
-      {
-        src: '/gallery/Fridge repair.png',
-        title: 'Refrigerator Repair',
-        alt: 'Expert refrigerator repair and maintenance service.'
-      },
-      {
-        src: '/gallery/Outdoor Unit Repair.png',
-        title: 'Outdoor Unit Repair',
-        alt: 'Outdoor AC unit repair and maintenance.'
-      },
-      {
-        src: '/gallery/Outdoor Repair.png',
-        title: 'Outdoor Repair',
-        alt: 'Regular outdoor unit maintenance and inspection.'
-      }
-    ];
+    await source.decode();
+    const w = source.naturalWidth,
+      h = source.naturalHeight;
+    if (!w || !h || w * h > 32000000) throw Error('Choose a valid image up to 32 megapixels.');
+    const scale = Math.min(1, 960 / Math.max(w, h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw Error('Image resizing is unavailable in this browser.');
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const encode = (type: string) =>
+      new Promise<Blob | null>(resolve => canvas.toBlob(resolve, type, 0.8));
+    let blob = await encode('image/webp');
+    if (blob?.type !== 'image/webp') blob = await encode('image/jpeg');
+    if (!blob || blob.size > 1500000) throw Error('Please choose a smaller image.');
+    return blob;
+  } finally {
+    URL.revokeObjectURL(source.src);
   }
-};
+}
 
 /**
  * Upload a new image to the server
@@ -64,24 +40,26 @@ export const uploadGalleryImage = async (
   title: string,
   alt: string
 ): Promise<{ success: boolean; message: string; totalImages: number }> => {
-  const apiUrl = `${getApiBaseUrl()}/api/gallery/upload`;
-  
+  const apiUrl = `/api/gallery/upload`;
+
   try {
     const formData = new FormData();
-    formData.append('image', file);
+    const photo = await resizePhoto(file);
+    formData.append('image', photo, photo.type === 'image/webp' ? 'photo.webp' : 'photo.jpg');
     formData.append('title', title);
     formData.append('alt', alt);
-    
+
     const response = await fetch(apiUrl, {
       method: 'POST',
+      headers: { 'X-Care-Admin': '1' },
       body: formData,
     });
-    
+
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || 'Failed to upload image');
     }
-    
+
     const result = await response.json();
     return result;
   } catch (error) {
@@ -91,21 +69,24 @@ export const uploadGalleryImage = async (
 };
 
 /**
- * Delete an image by index
+ * Delete an image by stable ID
  */
-export const deleteGalleryImage = async (index: number): Promise<{ success: boolean; message: string }> => {
-  const apiUrl = `${getApiBaseUrl()}/api/gallery/${index}`;
-  
+export const deleteGalleryImage = async (
+  id: string
+): Promise<{ success: boolean; message: string }> => {
+  const apiUrl = `/api/gallery/${encodeURIComponent(id)}`;
+
   try {
     const response = await fetch(apiUrl, {
       method: 'DELETE',
+      headers: { 'X-Care-Admin': '1' },
     });
-    
+
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || 'Failed to delete image');
     }
-    
+
     const result = await response.json();
     return result;
   } catch (error) {
@@ -118,18 +99,19 @@ export const deleteGalleryImage = async (index: number): Promise<{ success: bool
  * Reset gallery to default images
  */
 export const resetGallery = async (): Promise<{ success: boolean; message: string }> => {
-  const apiUrl = `${getApiBaseUrl()}/api/gallery/reset`;
-  
+  const apiUrl = `/api/gallery/reset`;
+
   try {
     const response = await fetch(apiUrl, {
       method: 'POST',
+      headers: { 'X-Care-Admin': '1' },
     });
-    
+
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || 'Failed to reset gallery');
     }
-    
+
     const result = await response.json();
     return result;
   } catch (error) {

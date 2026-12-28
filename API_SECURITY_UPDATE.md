@@ -1,3 +1,5 @@
+> Historical notes only. Use the [current Railway checklist](RAILWAY_DEPLOYMENT.md) for this release.
+
 # 🔒 API Key Security Update - Backend Migration Complete
 
 ## ✅ Changes Applied

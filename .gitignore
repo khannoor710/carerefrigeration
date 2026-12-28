@@ -39,3 +39,17 @@ coverage
 
 # Temporary files
 *.local
+
+# Runtime data, credentials and snapshots
+.env.*
+!.env.*.example
+*.sqlite*
+*.db
+data/
+backups/
+.railway/
+
+# Cloudflare state and local secrets
+.wrangler/
+.dev.vars*
+.worker-dist/

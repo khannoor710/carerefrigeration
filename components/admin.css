@@ -1,0 +1,143 @@
+.workspace {
+  background: #f3f7fd;
+  min-height: 100vh;
+  padding-bottom: 70px;
+}
+.workspace .bar {
+  gap: 24px;
+  height: 72px;
+}
+.workspace .bar a {
+  margin-right: auto;
+  color: var(--blue);
+  font-size: 20px;
+  font-weight: 800;
+}
+.workspace .bar button,
+.heading button,
+.filters button,
+.lookup,
+.detail a,
+.heading,
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.workspace h1 {
+  font-size: 36px;
+  margin: 30px 0;
+}
+.heading {
+  justify-content: space-between;
+}
+.filters {
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.filters button,
+.lookup,
+.detail,
+.records button {
+  background: white;
+  border: 1px solid #dae5f0;
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+.filters button[aria-pressed='true'] {
+  background: var(--blue);
+  color: white;
+}
+.inbox {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  gap: 24px;
+}
+.lookup input {
+  width: 95%;
+}
+.records {
+  max-height: 65vh;
+  overflow: auto;
+}
+.records button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-top: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.records button[aria-pressed='true'] {
+  border-color: var(--blue);
+  background: #eaf3ff;
+}
+.records span {
+  float: right;
+  color: #0757bc;
+  font-weight: 700;
+}
+.records strong,
+.workspace small {
+  display: block;
+}
+.workspace small {
+  margin-top: 6px;
+  color: #536881;
+}
+.detail {
+  padding: 26px;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 85px;
+}
+.detail h2 {
+  text-align: left;
+  font-size: 26px;
+  margin: 12px 0;
+}
+.detail a {
+  display: inline-flex;
+  color: var(--blue);
+  margin-right: 16px;
+}
+.detail h3,
+.detail label {
+  display: block;
+  margin-top: 20px;
+  font-weight: 750;
+}
+.detail p {
+  white-space: pre-wrap;
+  margin: 8px 0 14px;
+}
+.detail select,
+.detail textarea {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #cdd9e9;
+  border-radius: 8px;
+  margin: 8px 0 16px;
+  font-weight: 500;
+}
+@media (max-width: 800px) {
+  .inbox {
+    display: block;
+  }
+  .records {
+    max-height: 240px;
+    margin-bottom: 16px;
+  }
+  .workspace .bar {
+    gap: 12px;
+  }
+  .workspace .bar a {
+    font-size: 14px;
+    max-width: 105px;
+  }
+  .detail {
+    padding: 15px;
+  }
+}

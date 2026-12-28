@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "care-refrigeration-preview",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-01",
+  "preview_urls": false,
+  "workers_dev": true,
+  "assets": {
+    "directory": "./.worker-dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/healthz", "/admin", "/admin/"]
+  },
+  "vars": { "APP_MODE": "preview", "MAIL_DISABLED": "1" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "care-refrigeration-preview",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

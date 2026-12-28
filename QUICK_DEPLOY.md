@@ -1,3 +1,5 @@
+> Historical notes only. Use the [current Railway checklist](RAILWAY_DEPLOYMENT.md) for this release.
+
 # 🚂 Railway Deployment - Quick Reference
 
 ## 🎯 Ready to Deploy!
@@ -27,7 +29,7 @@ Your Care Refrigeration website has passed all pre-deployment checks and is **pr
    NODE_ENV=production
    GEMINI_API_KEY=
    EMAIL_SERVICE=gmail
-   EMAIL_USER=tarik788@gmail.com
+   EMAIL_USER=sender@example.com
    EMAIL_PASSWORD=
    BUSINESS_EMAIL=khannoor710@gmail.com
    ```

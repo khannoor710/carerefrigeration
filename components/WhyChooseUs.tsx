@@ -1,33 +1,35 @@
-import React from 'react';
 import { WHY_CHOOSE_US_POINTS } from '../constants';
-
-const WhyChooseUs: React.FC = () => {
+export default function WhyChooseUs() {
   return (
-    <section id="why-us" className="py-24 bg-white">
-      <div className="container mx-auto px-6">
-        <div className="text-center mb-16">
-          <h2 className="text-4xl font-extrabold text-slate-900 tracking-tight">Why Choose Care Refrigeration?</h2>
-          <p className="mt-4 text-lg text-slate-600 max-w-2xl mx-auto">
-            We're committed to providing a service that's not just effective, but also trustworthy and convenient.
-          </p>
+    <section id="why-us" className="tint">
+      <div className="wrap blockspace split">
+        <div>
+          <div className="eyebrow">Why choose us</div>
+          <h2>Local experts for your home</h2>
+          {WHY_CHOOSE_US_POINTS.map(({ title, description }) => (
+            <article key={title}>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </article>
+          ))}
         </div>
-        <div className="grid md:grid-cols-3 gap-8">
-          {WHY_CHOOSE_US_POINTS.map((point, index) => {
-            const Icon = point.icon;
-            return (
-              <div key={index} className="text-center p-8">
-                <div className="flex items-center justify-center h-20 w-20 rounded-full bg-brand-light mx-auto mb-6">
-                  <Icon className="h-10 w-10 text-brand-secondary" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-800 mb-2">{point.title}</h3>
-                <p className="text-slate-600">{point.description}</p>
-              </div>
-            );
-          })}
+        <div className="steps">
+          <h3>How it works</h3>
+          {[
+            'Choose your appliance and describe the issue.',
+            'We call you to arrange a home visit.',
+            'A technician checks the appliance, explains the issue and carries out the agreed repair.',
+          ].map((s, i) => (
+            <p key={i}>
+              <b>{i + 1}</b>
+              {s}
+            </p>
+          ))}
+          <a className="btn" href="#booking">
+            Request a visit
+          </a>
         </div>
       </div>
     </section>
   );
-};
-
-export default React.memo(WhyChooseUs);
+}

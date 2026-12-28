@@ -14,6 +14,8 @@ import { useSmoothScroll } from './hooks/useSmoothScroll';
 
 const App: React.FC = () => {
   useSmoothScroll();
+  const [selection, choose] = useState({ service: '' });
+  const selectService = (service: string) => choose({ service });
   const [showAdmin, setShowAdmin] = useState(false);
 
   useEffect(() => {
@@ -42,16 +44,33 @@ const App: React.FC = () => {
 
   return (
     <ErrorBoundary>
-      <div className="bg-white text-slate-700">
+      <div className="site">
         <Header />
         <main>
           <Hero />
-          <Services />
+          <Services choose={selectService} />
           <WhyChooseUs />
-          <Amc />
-          <Testimonials />
+          <Amc choose={selectService} />
           <Gallery />
-          <BookingForm />
+          <Testimonials />
+          <section className="wrap blockspace faq">
+            <div className="eyebrow">Before you book</div>
+            <h2>Frequently asked questions</h2>
+            <details>
+              <summary>Which areas do you cover?</summary>We serve Mumbai, including Andheri, Bandra
+              and Juhu. Call to confirm availability in your neighbourhood.
+            </details>
+            <details>
+              <summary>How soon will I hear back?</summary>We aim to call within 2–3 business hours
+              to arrange your appointment. For same-day availability, call us directly.
+            </details>
+            <details>
+              <summary>How much will my repair cost?</summary>Pricing depends on the appliance,
+              fault and parts required. Ask about visit charges when scheduling and request an
+              estimate before work begins.
+            </details>
+          </section>
+          <BookingForm selection={selection} />
         </main>
         <Footer />
       </div>
