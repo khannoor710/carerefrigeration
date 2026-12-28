@@ -25,6 +25,14 @@ Use one Node 24 service and one persistent volume. The backend serves both the V
 
 Set MAIL_DISABLED=1 only for a preview. Remove it for production. No secret should have a VITE_ prefix. Store secrets in Railway, never in the repository. The server checks configuration at startup. It cannot verify sender ownership or delivery until mail is sent.
 
+## Staging notifications
+
+Use a separate service and volume. Set APP_MODE=staging. Set STAGING_INBOX and BUSINESS_EMAIL to the same approved test address. Set STAGING_PUBLIC=1 on the staging service to allow visitors to view the site and submit test bookings without a password. Admin access still requires the existing credentials at /admin.
+
+For private previews, omit STAGING_PUBLIC and set STAGING_PASSWORD to a unique random password of at least 20 characters distinct from ADMIN_PASSWORD. Use the username `tester` at the browser prompt. Keep /healthz accessible for the Railway health check.
+
+Keep MAIL_DISABLED=1 until ready to test delivery. With Resend configured, set MAIL_DISABLED=0 on staging and submit one booking with an email address. Both notifications go to the approved inbox and carry the [STAGING TEST] prefix. Match the reference in the inbox to the saved enquiry.
+
 ## Release checks
 
 - Run npm ci, npm run lint and npm test locally. Use a reviewed commit or a clean deployment directory. Keep local databases, snapshots, demo records, logs and environment files out of the upload.
@@ -39,3 +47,9 @@ The app creates an online SQLite snapshot on startup and checks hourly for a new
 Enable scheduled Railway volume backups in the service Backups tab and maintain a separate restricted copy outside the volume. Snapshots contain private customer information. Test recovery on an isolated service with outbound email disabled.
 
 To restore, stop writes, preserve the current database, copy a selected completed snapshot into an empty recovery volume as enquiries.sqlite, then start the isolated service. Check database integrity, recent references, private notes and gallery images. Reconcile requests received after the snapshot before switching production over.
+
+## Search visibility and measurement
+
+The build writes the homepage, nine service pages, structured data and sitemap using https://www.carerefrigeration.com as the canonical site. Check the public business details in config/business.ts before publishing. Staging and admin must remain excluded from indexing. Never submit the staging sitemap to Google.
+
+For optional Search Console HTML verification, provide the production verification meta tag content as GOOGLE_SITE_VERIFICATION at build time and rebuild. The reporting dashboard is first-party. It works without Google Analytics credentials. The approved price list and warranty terms should be confirmed before replacing the quote request language.

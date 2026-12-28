@@ -1,4 +1,3 @@
-import React, { useEffect, useState } from 'react';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import Services from './components/Services';
@@ -10,72 +9,64 @@ import Footer from './components/Footer';
 import Amc from './components/Amc';
 import AdminPage from './components/AdminPage';
 import ErrorBoundary from './components/ErrorBoundary';
-import { useSmoothScroll } from './hooks/useSmoothScroll';
-
-const App: React.FC = () => {
-  useSmoothScroll();
-  const [selection, choose] = useState({ service: '' });
-  const selectService = (service: string) => choose({ service });
-  const [showAdmin, setShowAdmin] = useState(false);
-
-  useEffect(() => {
-    // Check if URL contains /admin
-    const path = window.location.pathname;
-    setShowAdmin(path === '/admin' || path.includes('/admin'));
-
-    // Listen for popstate (browser back/forward)
-    const handlePopState = () => {
-      const currentPath = window.location.pathname;
-      setShowAdmin(currentPath === '/admin' || currentPath.includes('/admin'));
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-
-  // If admin page, show only admin interface
-  if (showAdmin) {
+import Contact from './components/Contact';
+import { pages } from './config/catalog';
+export default function App({ path }: { path: string }) {
+  const slug = path.replace(/^\/|\/$/g, '');
+  if (slug === 'admin')
     return (
       <ErrorBoundary>
         <AdminPage />
       </ErrorBoundary>
     );
-  }
-
+  const service = pages.find(item => item.slug === slug);
+  const area = service && 'area' in service ? String(service.area) : 'Mumbai';
+  const form = <BookingForm service={service?.name || ''} area={area === 'Mumbai' ? '' : area} />;
   return (
     <ErrorBoundary>
       <div className="site">
         <Header />
         <main>
-          <Hero />
-          <Services choose={selectService} />
+          <Hero service={service} area={area} />
+          {!service && <Services />}
+          {form}
+          <Contact service={service?.name || ''} />
+          {service && <Services />}
           <WhyChooseUs />
-          <Amc choose={selectService} />
+          {service?.short !== 'Maintenance' && <Amc />}
           <Gallery />
           <Testimonials />
-          <section className="wrap blockspace faq">
+          <section className="wrap blockspace faq" id="faq">
             <div className="eyebrow">Before you book</div>
             <h2>Frequently asked questions</h2>
+            {service && (
+              <details open>
+                <summary>{service.question}</summary>
+                {service.answer}
+              </details>
+            )}
             <details>
               <summary>Which areas do you cover?</summary>We serve Mumbai, including Andheri, Bandra
-              and Juhu. Call to confirm availability in your neighbourhood.
+              and Juhu. Send your locality or PIN code to check coverage.
             </details>
             <details>
-              <summary>How soon will I hear back?</summary>We aim to call within 2–3 business hours
-              to arrange your appointment. For same-day availability, call us directly.
+              <summary>Can I get a visit today?</summary>Call to check availability. We aim to
+              return callback requests within 2–3 business hours. Your visit is confirmed by phone.
             </details>
             <details>
-              <summary>How much will my repair cost?</summary>Pricing depends on the appliance,
-              fault and parts required. Ask about visit charges when scheduling and request an
-              estimate before work begins.
+              <summary>Which brands do you repair?</summary>Send us the brand and model number so we
+              can confirm service and parts availability for your appliance.
+            </details>
+            <details>
+              <summary>How are my details used?</summary>
+              Your contact details and optional appliance photo go to our team to arrange service.
+              We count page views and contact clicks and keep a traffic source label with each
+              enquiry to understand which channels bring in work.
             </details>
           </section>
-          <BookingForm selection={selection} />
         </main>
-        <Footer />
+        <Footer service={service?.name || ''} area={area} />
       </div>
     </ErrorBoundary>
   );
-};
-
-export default App;
+}

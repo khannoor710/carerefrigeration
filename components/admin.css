@@ -141,3 +141,479 @@
     padding: 15px;
   }
 }
+.detail input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #d2deea;
+  border-radius: 8px;
+  font-weight: 500;
+}
+.report section,
+.figures > div {
+  background: white;
+  border: 1px solid #dbe5f0;
+  padding: 20px;
+  border-radius: 14px;
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+.figures strong {
+  display: block;
+  font-size: clamp(18px, 2.2vw, 28px);
+  overflow-wrap: anywhere;
+}
+.tablewrap {
+  overflow-x: auto;
+}
+.report table {
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+}
+.report td,
+.report th,
+.report section p {
+  padding: 12px;
+  border-bottom: 1px solid #ebf0f4;
+}
+.report .pair {
+  margin-top: 16px;
+}
+.report section p {
+  display: flex;
+  justify-content: space-between;
+  text-transform: capitalize;
+  overflow-wrap: anywhere;
+  gap: 12px;
+}
+@media (max-width: 760px) {
+  .workspace .bar {
+    gap: 10px;
+    width: 94%;
+  }
+  .workspace .bar a {
+    font-size: 14px;
+    max-width: 92px;
+  }
+  .workspace .bar button {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .figures {
+    grid-template-columns: 1fr 1fr;
+  }
+  .figures > div {
+    padding: 13px;
+  }
+  .report .pair {
+    grid-template-columns: 100%;
+  }
+}
+.workspace .bar {
+  height: 60px;
+}
+.adminTabs,
+.adminTabs button,
+.boardLabel,
+.person,
+.minor,
+.editor h3,
+.past h3,
+.crew,
+.roster form,
+.toolbar,
+.days,
+.shortcuts,
+.saveRow,
+.followRow > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.adminTabs {
+  gap: clamp(16px, 3vw, 42px);
+  overflow-x: auto;
+}
+.adminTabs button {
+  font-size: 14px;
+  font-weight: 750;
+  color: #52677f;
+  border-bottom: 3px solid transparent;
+  padding: 13px 0;
+  white-space: nowrap;
+}
+.adminTabs button[aria-pressed='true'] {
+  color: var(--blue);
+  border-color: currentColor;
+}
+.adminTabs button:hover,
+.minor:hover {
+  color: #0752b5;
+}
+.workspace .bar .dueBadge,
+.workspace .urgent,
+.workspace [role='alert'] {
+  color: #b0380a;
+  font-weight: 750;
+}
+.workspace .bar .dueBadge {
+  background: #fff0e5;
+  border-radius: 20px;
+  padding: 7px 12px;
+}
+.workspace [role='alert'] {
+  padding: 10px 0;
+}
+.workspace .panel,
+.past {
+  border: 1px solid #dae5f0;
+  background: white;
+  padding: clamp(16px, 2.1vw, 32px);
+  border-radius: 16px;
+  margin-top: 18px;
+}
+.workspace .panel h2 {
+  font-size: 23px;
+  text-align: left;
+}
+.workspace .panel p,
+.subtitle,
+.change,
+.followOpen span {
+  font-size: 14px;
+  color: #51657d;
+  margin: 10px 0;
+  line-height: 1.6;
+}
+.jobPane,
+.editor fieldset,
+.editGrid > *,
+.inbox > div,
+.inbox .lookup input {
+  min-width: 0;
+}
+.workspace .editGrid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 14px;
+}
+.editor h3,
+.past h3 {
+  margin: 0;
+}
+.editor fieldset h3 {
+  border-top: 1px solid #e1eaf3;
+  margin: 18px 0 6px;
+  padding-top: 20px;
+  font-size: 17px;
+}
+.editor input,
+.editor select,
+.roster input,
+.toolbar select,
+.days input {
+  font-size: 15px;
+  min-width: 0;
+  max-width: 100%;
+  height: 45px;
+  background: white;
+  color: #163055;
+}
+.editor input,
+.editor select {
+  margin-bottom: 0;
+}
+.editor {
+  scroll-margin-top: 126px;
+}
+.editor .btn,
+.roster .btn {
+  height: 45px;
+  font-size: 15px;
+  white-space: nowrap;
+  padding: 0 18px;
+}
+.saveRow {
+  flex-wrap: wrap;
+}
+.shortcuts {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.minor,
+.toolbar select,
+.roster input,
+.days {
+  border: 1px solid #d2deeb;
+  border-radius: 10px;
+  background: white;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.minor {
+  color: #0757bc;
+}
+.minor:hover,
+.minor[aria-pressed='true'] {
+  background: #ebf4ff;
+  border-color: #8eb9ef;
+}
+.minor:disabled,
+.roster button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.roster form {
+  margin: 24px 0;
+  flex-wrap: wrap;
+}
+.roster input {
+  flex: 1;
+  font-weight: 500;
+  max-width: 400px;
+}
+.crew {
+  padding: 15px 0;
+  border-top: 1px solid #dae5f0;
+  gap: 16px;
+}
+.crew small {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
+}
+.crew strong,
+.person,
+.visitRow span,
+.followOpen,
+.past summary {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.days {
+  padding: 0 8px;
+  height: 45px;
+}
+.days input {
+  background: transparent;
+  font-weight: 700;
+}
+.toolbar,
+.followRow > div {
+  flex-wrap: wrap;
+}
+.toolbar select {
+  margin-left: auto;
+}
+.boardLabel {
+  font-size: 17px;
+  font-weight: 800;
+}
+.toolbar + .boardLabel {
+  margin-top: 26px;
+}
+.visitRow,
+.followRow {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr auto;
+  gap: 18px;
+  text-align: left;
+  align-items: center;
+  border-top: 1px solid #e5edf5;
+  margin-top: 16px;
+  padding: 18px 6px 5px;
+  width: 100%;
+}
+.visitRow:hover,
+.followOpen:hover {
+  color: #0655b8;
+}
+.person {
+  font-weight: 700;
+  font-size: 14px;
+}
+.person svg,
+.crew svg {
+  color: var(--blue);
+  flex-shrink: 0;
+}
+.followRow {
+  grid-template-columns: 1fr auto;
+}
+.followOpen {
+  text-align: left;
+  display: grid;
+  gap: 4px;
+}
+.followOpen span,
+.followOpen small {
+  margin: 0;
+}
+.followOpen b {
+  font-size: 14px;
+  color: #0757bc;
+}
+.workspace .blank {
+  padding: 22px 0 4px;
+}
+.past details {
+  border-top: 1px solid #dbe5f0;
+  padding: 16px 0;
+}
+.past summary {
+  font-weight: 800;
+  cursor: pointer;
+}
+.past summary small {
+  font-weight: 500;
+}
+.past .minor {
+  margin: 14px 0;
+}
+.historyTotals,
+.saved {
+  font-weight: 750;
+  color: #08549f;
+  background: #eff6ff;
+  padding: 12px 15px;
+  border-radius: 10px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.workspace .saved {
+  background: #dff8ef;
+  color: #086448;
+}
+.change {
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid #b9d9fc;
+  white-space: pre-wrap;
+}
+.change small {
+  margin: 0;
+  font-weight: 700;
+}
+@media (max-width: 950px) {
+  .adminTabs {
+    gap: 18px;
+  }
+  .adminTabs button {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .workspace .editGrid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .toolbar select {
+    margin-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  .workspace .wrap {
+    width: 92%;
+  }
+  .workspace .bar {
+    height: 54px;
+  }
+  .workspace .bar .dueBadge {
+    padding: 6px 8px;
+  }
+  .adminTabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0 5px;
+  }
+  .adminTabs button {
+    font-size: 12px;
+    gap: 4px;
+    justify-content: center;
+    padding: 8px 0;
+  }
+  .adminTabs button svg {
+    width: 14px;
+  }
+  .workspace h1 {
+    font-size: 28px;
+    margin: 20px 0;
+  }
+  .workspace .filters {
+    gap: 6px;
+  }
+  .workspace .filters button {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .visitRow,
+  .followRow {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .visitRow > svg {
+    display: none;
+  }
+  .crew {
+    gap: 8px;
+    font-size: 14px;
+    flex-wrap: wrap;
+  }
+  .crew strong {
+    max-width: 48%;
+  }
+  .editor {
+    scroll-margin-top: 146px;
+  }
+  .editor .minor,
+  .roster .minor {
+    padding: 9px 11px;
+  }
+  .roster form,
+  .roster input,
+  .roster .btn {
+    width: 100%;
+    max-width: none;
+  }
+  .roster input {
+    flex-basis: 100%;
+  }
+  .days {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .days input {
+    width: 155px;
+  }
+  .editor input,
+  .editor select,
+  .editor textarea,
+  .roster input,
+  .toolbar select {
+    font-size: 16px;
+  }
+}
+.jumpLinks {
+  display: flex;
+  gap: 9px 15px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+.jumpLinks button {
+  font-size: 14px;
+  font-weight: 750;
+  color: #0757bc;
+  border-bottom: 1px solid #93bdec;
+}
+#job-appointment,
+#job-remind,
+#job-history {
+  scroll-margin-top: 155px;
+}
+.editor input,
+.editor textarea,
+.editor select {
+  scroll-margin-top: 165px;
+}

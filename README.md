@@ -1,14 +1,12 @@
 # Care Refrigeration - Appliance Repair Service
 
-See the [Cloudflare release and rollback guide](CLOUDFLARE.md) for Workers, D1 and Resend. The [Railway checklist](RAILWAY_DEPLOYMENT.md) applies to the legacy Express service. See the [admin guide](ADMIN_GUIDE.md) for the inbox and gallery.
+[Production](https://www.carerefrigeration.com) runs on Cloudflare Workers and D1. See the [deployment guide](CLOUDFLARE.md), [staging guide](CLOUDFLARE_STAGING.md) and [admin guide](ADMIN_GUIDE.md).
 
 ## Local development
 
-Use Node.js 24. Run `npm ci`, copy `.env.local.example` to `.env.local` if it does not exist and set a unique random ADMIN_PASSWORD. Keep MAIL_DISABLED=1 in previews. Run `npm run dev:all` and open http://127.0.0.1:5173/ or http://127.0.0.1:5173/admin.
+Use Node 24 and run `npm ci`. Create a private .dev.vars file with ADMIN_USERNAME and a unique ADMIN_PASSWORD of at least 16 characters. Run `npm run cf:dev` to use local D1 with mail disabled. Run `npm run cf:check` before merging changes into main.
 
-## Validation
-
-Run `npm run lint` and `npm test`. The test command builds the site and runs isolated tests with no outbound mail. The server serves the Vite build, handles callbacks and admin sessions and stores enquiries and WebP gallery uploads in SQLite. No Gemini key is required.
+The Express server remains available for local use and recovery. The legacy Railway staging address redirects to Cloudflare.
 
 ## 🤝 Contributing
 

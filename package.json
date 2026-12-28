@@ -7,7 +7,7 @@
     "dev": "vite",
     "server": "node server.js",
     "dev:all": "concurrently \"npm run server\" \"npm run dev\"",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && vite build --ssr render.tsx --outDir dist-ssr && node dist-ssr/render.js",
     "start": "node server.js",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
@@ -18,11 +18,12 @@
     "test:enquiries": "node --test tests/enquiries.test.js",
     "test": "node --test tests/*.test.js",
     "pretest": "npm run build",
-    "cf:build": "npm run build && node scripts/cloudflare-assets.js",
-    "cf:db": "wrangler d1 migrations apply DB --local",
-    "cf:dev": "npm run cf:build && npm run cf:db && wrangler dev --local",
-    "cf:check": "npm run cf:build && node scripts/cloudflare-release.js staging --dry-run && node scripts/cloudflare-release.js production --dry-run",
-    "cf:release": "npm run lint && npm test && node scripts/cloudflare-assets.js && node scripts/cloudflare-release.js"
+    "cf:build": "npm run build && node scripts/cloudflare-assets.js production",
+    "cf:db": "wrangler d1 migrations apply DB --config wrangler.staging.json --local",
+    "cf:dev": "npm run build && node scripts/cloudflare-assets.js staging && npm run cf:db && wrangler dev --config wrangler.staging.json --local --test-scheduled",
+    "cf:check": "npm run lint && npm test && node scripts/cloudflare-assets.js production && wrangler deploy --dry-run && node scripts/cloudflare-assets.js staging && wrangler deploy -c wrangler.staging.json --dry-run",
+    "cf:release": "npm run cf:ci && wrangler deploy --config wrangler.json",
+    "cf:ci": "npm run lint && npm test && node scripts/cloudflare-assets.js production"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",

@@ -1,6 +1,5 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "care-refrigeration-preview",
+  "name": "care-refrigeration",
   "main": "worker/index.js",
   "compatibility_date": "2026-10-01",
   "preview_urls": false,
@@ -8,14 +7,29 @@
   "assets": {
     "directory": "./.worker-dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/healthz", "/admin", "/admin/"]
+    "run_worker_first": ["/api/*", "/healthz"],
+    "html_handling": "drop-trailing-slash"
   },
-  "vars": { "APP_MODE": "preview", "MAIL_DISABLED": "1" },
+  "vars": {
+    "APP_MODE": "production",
+    "MAIL_DISABLED": "0"
+  },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "care-refrigeration-preview",
+      "database_name": "care-refrigeration",
+      "database_id": "e1adbc43-1938-4f6b-b10c-b143005a58d7",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "routes": [
+    {
+      "pattern": "www.carerefrigeration.com",
+      "custom_domain": true,
+      "zone_name": "carerefrigeration.com"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  }
 }

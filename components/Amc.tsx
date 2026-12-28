@@ -1,11 +1,11 @@
-export default function Amc({ choose }: { choose: (value: string) => void }) {
+export default function Amc() {
   return (
     <section id="amc">
       <div className="wrap blockspace">
         <h2>Annual maintenance plans</h2>
-        <p>Get scheduled check-ups, priority service and discounts on repairs and parts.</p>
-        <a className="btn" href="#booking" onClick={() => choose('Annual maintenance plan')}>
-          Enquire about AMC
+        <p>Plan regular visits for your home, housing society or business.</p>
+        <a className="btn" href="/annual-maintenance-contract">
+          Explore maintenance plans
         </a>
       </div>
     </section>

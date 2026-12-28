@@ -6,16 +6,11 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { sendBookingEmails } from './services/emailService.js';
 
-const services = [
-  'Refrigerator Repair',
-  'Washing Machine Repair',
-  'Air Conditioner Repair',
-  'Microwave Oven Repair',
-  'Geyser Repair',
-  'RO Water Purifier',
-  'Annual maintenance plan',
-];
-const statuses = ['New', 'Contacted', 'Scheduled', 'Completed', 'Cancelled'];
+import { catalog } from './config/catalog.js';
+import { setupLeads, bookingExtras } from './leads.js';
+const services = catalog.map(item => item.name);
+import { setupContracts } from './contracts.js';
+import { setupOperations } from './operations.js';
 const digest = value => createHash('sha256').update(value).digest();
 const limit = max =>
   rateLimit({
@@ -51,6 +46,7 @@ export function setup(app, db) {
  UPDATE enquiries SET customerMail='Unknown' WHERE customerMail='Pending';`);
   app.use(
     helmet({
+      referrerPolicy: { policy: 'same-origin' },
       strictTransportSecurity: production ? undefined : false,
       contentSecurityPolicy: production
         ? { directives: { 'img-src': ["'self'", 'data:', 'blob:'] } }
@@ -117,33 +113,13 @@ export function setup(app, db) {
       res.sendStatus(204);
     })
   );
-  const columns =
-    'ref,created,name,phone,email,appliance,issue,status,notes,version,businessMail,customerMail';
-  app.get('/api/admin/enquiries', (req, res) =>
-    res.json(db.prepare('SELECT ' + columns + ' FROM enquiries ORDER BY created DESC').all())
-  );
-  app.patch('/api/admin/enquiries/:ref', (req, res) => {
-    const { status, notes, version } = req.body || {};
-    if (
-      !statuses.includes(status) ||
-      typeof notes !== 'string' ||
-      notes.length > 3000 ||
-      !Number.isSafeInteger(version)
-    )
-      return res.sendStatus(400);
-    const updated = db
-      .prepare(
-        'UPDATE enquiries SET status=?,notes=?,version=version+1 WHERE ref=? AND version=? RETURNING ' +
-          columns
-      )
-      .get(status, notes, req.params.ref, version);
-    if (!updated) return res.status(409).json({ error: 'Record changed. Refresh before editing.' });
-    res.json(updated);
-  });
+  setupLeads(app, db, limit);
+  setupOperations(app, db);
+  const reminders = setupContracts(app, db);
   app.get('/api/booking-options', (req, res) => {
     res.set('Cache-Control', 'no-store').json({ emailEnabled: !mailDisabled, staging });
   });
-  app.post('/api/ai/booking-confirmation', limit(20), (req, res) => {
+  app.post('/api/ai/booking-confirmation', limit(20), async (req, res) => {
     if (
       !req.is('application/json') ||
       req.body?.website ||
@@ -170,8 +146,26 @@ export function setup(app, db) {
         .status(400)
         .json({ error: 'Check your details and enter a valid Indian mobile number.' });
     const mobile = '+91' + phone.replaceAll(' ', '').slice(-10);
+    let extra;
+    try {
+      extra = await bookingExtras(req.body, db);
+    } catch (error) {
+      const message = error.code ? 'Could not process the attachment.' : error.message;
+      return res.status(400).json({ error: message });
+    }
+    const { locality, preferredDate, preferredTime, channel, image } = extra;
     const requestKey = digest(
-      JSON.stringify([key, name, mobile, email, appliance, issue])
+      JSON.stringify([
+        key,
+        name,
+        mobile,
+        email,
+        appliance,
+        issue,
+        locality,
+        preferredDate,
+        preferredTime,
+      ])
     ).toString('hex');
     const existing = db.prepare('SELECT ref FROM enquiries WHERE requestKey=?').get(requestKey);
     if (!existing) {
@@ -189,7 +183,7 @@ export function setup(app, db) {
     const ref = 'CR-' + randomBytes(6).toString('hex').toUpperCase();
     const inserted = db
       .prepare(
-        'INSERT INTO enquiries(ref,requestKey,created,name,phone,email,appliance,issue) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(requestKey) DO NOTHING'
+        'INSERT INTO enquiries(ref,requestKey,created,name,phone,email,appliance,issue,locality,preferredDate,preferredTime,channel,photo) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(requestKey) DO NOTHING'
       )
       .run(
         ref,
@@ -199,7 +193,12 @@ export function setup(app, db) {
         mobile,
         email,
         appliance,
-        issue
+        issue,
+        locality,
+        preferredDate,
+        preferredTime,
+        channel,
+        image
       ).changes;
     const bookingRef = inserted
       ? ref
@@ -229,7 +228,17 @@ export function setup(app, db) {
       phone: mobile,
       email: staging && email ? process.env.STAGING_INBOX : email,
       appliance,
-      issue: escapeHtml(issue),
+      issue: escapeHtml(
+        [
+          issue,
+          locality && 'Area: ' + locality,
+          (preferredDate || preferredTime) &&
+            'Preferred visit (unconfirmed): ' +
+              [preferredDate, preferredTime].filter(Boolean).join(' '),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      ),
       bookingRef,
       confirmationMessage: confirmation,
     })
@@ -243,4 +252,5 @@ export function setup(app, db) {
       })
       .catch(() => console.error('Could not update notification status', ref));
   });
+  return reminders;
 }

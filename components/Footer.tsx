@@ -1,8 +1,9 @@
+import { whatsapp } from '../config/links';
 import { Brand, links, tel, phone } from './Header';
 import { APP_CONFIG } from '../config/app.config';
 import { Phone, CalendarDays } from 'lucide-react';
 const email = APP_CONFIG.company.email;
-export default function Footer() {
+export default function Footer({ service, area }: { service: string; area: string }) {
   return (
     <>
       <footer>
@@ -10,7 +11,7 @@ export default function Footer() {
           <Brand />
           <div>
             {links.slice(1).map(([id, label]) => (
-              <a key={id} href={'#' + id}>
+              <a key={id} href={id === 'amc' ? '/annual-maintenance-contract' : '#' + id}>
                 {label}
               </a>
             ))}
@@ -26,7 +27,7 @@ export default function Footer() {
         aria-label="Chat on WhatsApp"
         target="_blank"
         rel="noreferrer"
-        href={'https://wa.me/' + phone.replace(/\D/g, '')}
+        href={whatsapp(service, area)}
       >
         <svg width="32" viewBox="0 0 32 32" fill="white">
           <path fill="none" stroke="white" strokeWidth="2.3" d="M5 23A13 13 0 1 1 10 28L3 30Z" />
@@ -40,7 +41,7 @@ export default function Footer() {
         </a>
         <a href="#booking">
           <CalendarDays />
-          Book a Repair
+          Request a call
         </a>
       </div>
     </>

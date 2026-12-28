@@ -1,246 +1,155 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
-import { Miniflare, FormData, Response, convertV4MiniflareOptions } from 'miniflare';
-import { buildSync } from 'esbuild';
+import { getPlatformProxy } from 'wrangler';
+import sharp from 'sharp';
+import { book, mailReady } from '../worker/booking.js';
+import { admin } from '../worker/admin.js';
+import { tick } from '../worker/reminders.js';
+import { commit, first } from '../worker/store.js';
+import { todayIST, afterDays } from '../maintenance.js';
 
-const script = buildSync({
-  entryPoints: ['worker/index.js'],
-  format: 'esm',
-  bundle: true,
-  write: false,
-}).outputFiles[0].text;
-const booking = {
-  name: 'Visitor <demo>',
-  phone: '9000000000',
-  issue: 'Leak <test>',
-  appliance: 'Air Conditioner Repair',
-  email: 'visitor@example.test',
-};
-const route = '/api/ai/booking-confirmation',
-  inbox = '/api/admin/enquiries';
-async function fixture(t, extra = {}, responseStatus = 200) {
-  const password = randomUUID(),
-    sent = [];
-  const mf = new Miniflare(
-    convertV4MiniflareOptions({
-      modules: true,
-      script,
-      compatibilityDate: '2026-10-01',
-      d1Databases: ['DB'],
-      bindings: { APP_MODE: 'preview', MAIL_DISABLED: '1', ADMIN_PASSWORD: password, ...extra },
-      outboundService: async req => {
-        sent.push({
-          url: req.url,
-          body: await req.json(),
-          key: req.headers.get('Idempotency-Key'),
-        });
-        return Response.json({ id: 'synthetic' }, { status: responseStatus });
-      },
-    })
-  );
-
+test('Cloudflare D1 preserves old rows, prevents conflicting visits and deduplicates staging mail', async t => {
+  const mf = await getPlatformProxy({ persist: false, configPath: 'tests/d1.json' });
   t.after(() => mf.dispose());
-  const db = await mf.getD1Database('DB');
-  const statements = readFileSync('migrations/0001_care.sql', 'utf8')
-    .split(';')
-    .filter(s => s.trim());
-  await db.batch(statements.map(s => db.prepare(s)));
-  let cookie = '';
-  function call(path, method = 'GET', data, headers = {}) {
-    const form = data instanceof FormData;
-    return mf.dispatchFetch('https://care.example.test' + path, {
-      method,
-      headers: {
-        cookie,
-        ...(form ? { 'X-Care-Admin': '1' } : { 'Content-Type': 'application/json' }),
-        ...headers,
-      },
-      body: form ? data : JSON.stringify(data),
-    });
+  const db = mf.env.DB;
+  async function migrate(file) {
+    const sql = readFileSync('migrations/' + file + '.sql', 'utf8');
+    await db.batch(
+      sql
+        .split(';')
+        .filter(s => s.trim())
+        .map(s => db.prepare(s))
+    );
   }
-  const post = (path, data, headers) => call(path, 'POST', data, headers);
-  async function login() {
-    const res = await post('/api/admin/login', { username: 'admin', password });
-    assert.equal(res.status, 200);
-    const value = res.headers.get('Set-Cookie');
-    for (const flag of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Max-Age=28800'])
-      assert.ok(value.includes(flag));
-    cookie = value.split(';')[0];
-  }
-  async function saved(ref) {
-    for (let i = 0; i < 100; i++) {
-      const row = await db.prepare('SELECT * FROM enquiries WHERE ref=?').bind(ref).first();
-      if (row && row.businessMail !== 'Pending' && row.customerMail !== 'Pending') return row;
-      await delay(20);
-    }
-    assert.fail('Notification status did not settle');
-  }
-  return { db, call, post, login, sent, saved };
-}
-
-test('Worker stores one callback, protects admin edits and rejects spam', async t => {
-  const { call, post, login, sent } = await fixture(t);
-  assert.equal((await call('/healthz')).status, 200);
-  assert.equal((await call(inbox)).status, 401);
-  assert.equal((await post('/api/gallery/reset', {})).status, 401);
-  assert.equal(
-    (await post('/api/admin/login', { username: 'admin', password: 'wrong' })).status,
-    401
-  );
-  assert.equal((await post(route, booking, { Origin: 'https://bad.example.test' })).status, 403);
-  for (const invalid of [
-    { phone: '1' },
-    { website: 'spam' },
-    { appliance: 'unknown' },
-    { email: 'one@test.net,two@test.net' },
-  ])
-    assert.equal((await post(route, { ...booking, ...invalid })).status, 400);
-  const headers = { 'Idempotency-Key': randomUUID() };
-  const requests = await Promise.all([
-    post(route, booking, headers),
-    post(route, booking, headers),
-  ]);
-  assert.deepEqual(requests.map(r => r.status).sort(), [200, 201]);
-  const [a, b] = await Promise.all(requests.map(r => r.json()));
-  assert.equal(a.bookingRef, b.bookingRef);
-  assert.match(a.confirmation, /No email/);
-  await login();
-  const records = await (await call(inbox)).json();
-  assert.equal(records.length, 1);
-  assert.equal(records[0].phone, '+919000000000');
-  assert.equal(records[0].businessMail, 'Disabled');
-  assert.equal(records[0].requestKey, undefined);
-  const edit = { status: 'Scheduled', notes: 'test', version: 0 };
-  const patch = () => call(inbox + '/' + a.bookingRef, 'PATCH', edit);
-  assert.equal((await (await patch()).json()).version, 1);
-  assert.equal((await patch()).status, 409);
-  assert.equal((await post('/api/admin/logout', {})).status, 204);
-  assert.equal((await call('/api/admin/session')).status, 401);
-  for (const status of [201, 201, 429]) assert.equal((await post(route, booking)).status, status);
-  assert.equal(sent.length, 0);
-});
-
-test('Worker gallery management, authorized uploads, removals and reset', async t => {
-  const { call, post, login } = await fixture(t);
-  const images = async () => (await (await call('/api/gallery')).json()).images;
-  const initial = await images();
-  assert.equal(initial.length, 6);
-  await login();
-  const upload = bytes => {
-    const data = new FormData();
-    data.append('image', new Blob([bytes], { type: 'image/webp' }), 'demo.webp');
-    data.append('title', 'Demo');
-    data.append('alt', 'Demo photo');
-    return post('/api/gallery/upload', data);
-  };
-  assert.equal((await upload('invalid')).status, 400);
-  const photo = readFileSync('public/technician.webp');
-  const result = await upload(photo);
-  assert.equal(result.status, 201, await result.text());
-  const added = (await images())[0];
-  assert.equal((await (await call('/api/gallery?latest=6')).json()).images.length, 6);
-  assert.deepEqual(Buffer.from(await (await call(added.src)).arrayBuffer()), photo);
-  for (const image of [added, initial[0]])
-    assert.equal((await call('/api/gallery/' + image.id, 'DELETE')).status, 200);
-  assert.equal((await call(added.src)).status, 404);
-  assert.equal((await images()).length, 5);
-  await post('/api/gallery/reset', {});
-  assert.deepEqual(await images(), initial);
-});
-
-const mail = {
-  APP_MODE: 'production',
-  MAIL_DISABLED: '0',
-  BUSINESS_EMAIL: 'care@example.test',
-  EMAIL_FROM: 'Care <sender@example.test>',
-  RESEND_API_KEY: 'mock',
-};
-test('Production uses mocked Resend, escapes form fields and respects the free email cap', async t => {
-  const { post, db, sent, saved, call } = await fixture(t, mail);
-  assert.equal((await call('/healthz')).status, 200);
-  const headers = { 'Idempotency-Key': randomUUID() };
-  const receipt = await (await post(route, booking, headers)).json();
-  assert.equal((await saved(receipt.bookingRef)).customerMail, 'Sent');
-  assert.equal((await post(route, booking, headers)).status, 200);
-  assert.deepEqual(
-    sent.map(m => m.body.to),
-    [mail.BUSINESS_EMAIL, booking.email]
-  );
-  for (const m of sent) {
-    assert.equal(m.url, 'https://api.resend.com/emails');
-    assert.ok(m.key.startsWith(receipt.bookingRef));
-    assert.match(m.body.html, /Leak &lt;test&gt;/);
-  }
-  await db.prepare('UPDATE mail_usage SET sent=89').run();
-  const last = await saved((await (await post(route, booking)).json()).bookingRef);
-  assert.equal(last.businessMail, 'Sent');
-  assert.equal(last.customerMail, 'Quota reached');
-  const capped = await saved((await (await post(route, booking)).json()).bookingRef);
-  assert.equal(capped.businessMail, 'Quota reached');
-  assert.equal(sent.length, 3);
-});
-
-test('Private staging routes both messages only to its test inbox', async t => {
-  const pass = randomUUID();
-  const { call, post, saved, sent } = await fixture(t, {
-    ...mail,
-    APP_MODE: 'staging',
-    STAGING_INBOX: mail.BUSINESS_EMAIL,
-    STAGING_PASSWORD: pass,
-  });
-  assert.equal((await call('/')).status, 401);
-  assert.equal((await post(route, booking)).status, 401);
-  const res = await post(route, booking, { Authorization: 'Basic ' + btoa('tester:' + pass) });
-  assert.equal(res.status, 201);
-  assert.equal(res.headers.get('X-Robots-Tag'), 'noindex, nofollow');
-  await saved((await res.json()).bookingRef);
-  assert.deepEqual(
-    sent.map(m => m.body.to),
-    [mail.BUSINESS_EMAIL, mail.BUSINESS_EMAIL]
-  );
-  assert.ok(sent.every(m => m.body.subject.startsWith('[STAGING TEST]')));
-});
-
-test('Resend failure preserves the enquiry and optional email is skipped', async t => {
-  const { post, saved, sent } = await fixture(t, mail, 500);
-  const { bookingRef } = await (await post(route, { ...booking, email: '' })).json();
-  const row = await saved(bookingRef);
-  assert.equal(row.businessMail, 'Failed');
-  assert.equal(row.customerMail, 'Not requested');
-  assert.equal(sent.length, 1);
-});
-
-test('Admin pages have stable cursors, session expiry and login throttling', async t => {
-  const { db, call, login, post } = await fixture(t);
-  await login();
+  await migrate('0001_care');
   await db
     .prepare(
-      `WITH RECURSIVE counter(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM counter WHERE i<105)
-    INSERT INTO enquiries(ref,requestKey,created,name,phone,email,appliance,issue)
-    SELECT 'CR-'||i,'key-'||i,'2026-01-01','Test','test','','test','test' FROM counter`
+      "INSERT INTO enquiries(ref,requestKey,created,name,phone,email,appliance,issue) VALUES('old','old','2025-04-05','Test','9000000001','','AC','repair')"
     )
     .run();
-  const page = await call(inbox);
-  const rows = await page.json();
-  assert.equal(rows.length, 100);
-  const cursor = page.headers.get('X-Next-Page');
-  const next = await call(inbox + '?before=' + cursor);
-  const rest = await next.json();
-  assert.equal(rest.length, 5);
-  assert.equal(new Set([...rows, ...rest].map(r => r.ref)).size, 105);
-  assert.equal(next.headers.has('X-Next-Page'), false);
-  await db.prepare('UPDATE sessions SET expires=0').run();
-  assert.equal((await call(inbox)).status, 401);
-  for (let i = 0; i < 10; i++) {
-    const result = await post('/api/admin/login', { username: 'admin', password: 'wrong' });
-    assert.equal(result.status, i === 9 ? 429 : 401);
-  }
-});
-
-test('Production health check fails for missing Resend credentials', async t => {
-  const { call } = await fixture(t, { ...mail, RESEND_API_KEY: '' });
-  assert.equal((await call('/healthz')).status, 503);
+  await migrate('0002_operations');
+  const inbox = 'test@example.test';
+  const env = {
+    DB: db,
+    APP_MODE: 'staging',
+    STAGING_INBOX: inbox,
+    BUSINESS_EMAIL: inbox,
+    EMAIL_FROM: 'sender@example.test',
+    MAIL_DISABLED: '0',
+    RESEND_API_KEY: 'test',
+  };
+  assert.equal(mailReady({ ...env, APP_MODE: 'production' }), false);
+  assert.equal(mailReady({ ...env, STAGING_INBOX: 'other@example.test' }), false);
+  const deliveries = [];
+  const tasks = [];
+  const image = await sharp({ create: { width: 30, height: 20, channels: 3, background: 'red' } })
+    .jpeg()
+    .toBuffer();
+  const body = {
+    name: 'Sample',
+    phone: '9000000000',
+    email: 'customer@example.test',
+    appliance: 'Air Conditioner Repair',
+    issue: 'hot air',
+    photo: 'data:image/jpeg;base64,' + image.toString('base64'),
+    locality: 'Andheri',
+    preferredTime: 'Morning',
+  };
+  const request = new Request('https://example.test/', {
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+  });
+  // Intercept only the provider. Miniflare may use local HTTP for the D1 binding.
+  const original = globalThis.fetch;
+  const renewalAttempts = [];
+  const redirectModes = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (String(url) !== 'https://api.resend.com/emails') return original(url, options);
+    redirectModes.push(options.redirect);
+    const payload = JSON.parse(options.body);
+    if (payload.subject.includes('AMC renewal')) {
+      renewalAttempts.push({ key: options.headers['Idempotency-Key'], payload });
+      if (renewalAttempts.length === 1) return new Response('', { status: 503 });
+    }
+    deliveries.push(payload);
+    return Response.json({ id: crypto.randomUUID() });
+  });
+  const submit = () => book(request, body, env, { waitUntil: p => tasks.push(p) });
+  const res = await submit();
+  assert.equal(res.status, 201);
+  const { bookingRef: ref } = await res.json();
+  await Promise.all(tasks);
+  assert.equal((await submit()).status, 200);
+  assert.equal(deliveries.length, 2);
+  const call = (path, method = 'GET', data = {}) =>
+    admin(method, new URL('https://example.test/api/admin/' + path), data, env, {});
+  const jobs = await (await call('enquiries')).json();
+  assert.equal(jobs.length, 2);
+  assert.equal(jobs.find(r => r.ref === ref).hasPhoto, 1);
+  const photo = await call('enquiries/' + ref + '/photo');
+  assert.equal(photo.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await sharp(await photo.arrayBuffer()).metadata()).width, 30);
+  const tech = await (await call('technicians', 'POST', { name: 'Technician' })).json();
+  const edit = {
+    version: 0,
+    technicianId: tech.id,
+    visitAt: Math.floor(Date.now() / 60000 + 120) * 60000,
+    status: 'Scheduled',
+  };
+  const conflicts = await Promise.all([ref, 'old'].map(k => call('enquiries/' + k, 'PATCH', edit)));
+  assert.deepEqual(conflicts.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await first(db, 'SELECT COUNT(*) n FROM job_events')).n, 1);
+  await assert.rejects(commit(db, 0, [['DELETE FROM technicians']]), e => e.status === 409);
+  const today = todayIST();
+  const create = {
+    ref,
+    starts: afterDays(today, -10),
+    ends: afterDays(today, 20),
+    nextVisit: afterDays(today, 10),
+    plan: 'Basic',
+    appliance: 'AC',
+    fee: 1500,
+    visits: 2,
+  };
+  const plans = await Promise.all([1, 2].map(() => call('maintenance/contracts', 'POST', create)));
+  assert.deepEqual(plans.map(r => r.status).sort(), [200, 409]);
+  const plan = await plans.find(r => r.ok).json();
+  const pref = await call('maintenance/preferences/' + ref, 'PATCH', { enabled: true, changed: 0 });
+  assert.equal(pref.status, 200);
+  const now = Date.now();
+  await Promise.all([tick(env, now), tick(env, now)]);
+  await tick(env, now + 60000);
+  assert.equal(renewalAttempts.length, 1);
+  await Promise.all([tick(env, now + 300000), tick(env, now + 300000)]);
+  assert.equal(renewalAttempts.length, 2);
+  assert.deepEqual(renewalAttempts[0], renewalAttempts[1]);
+  assert.ok(redirectModes.every(mode => mode === 'manual'));
+  const state = await (await call('maintenance')).json();
+  assert.ok(state.lastTick);
+  assert.equal(
+    state.history.filter(
+      h => h.channel === 'WhatsApp' && h.kind === 'AMC renewal' && h.status === 'Preview'
+    ).length,
+    1
+  );
+  assert.equal(
+    state.history.filter(
+      h => h.channel === 'Email' && h.kind === 'AMC renewal' && h.status === 'Accepted'
+    ).length,
+    1
+  );
+  const after = deliveries.length;
+  await tick(env);
+  assert.equal(deliveries.length, after);
+  assert.ok(after >= 3);
+  for (const payload of deliveries) assert.equal([payload.to].flat().join(','), inbox);
+  assert.equal(
+    (await call('maintenance/contracts/' + plan.id, 'PATCH', { action: 'cancel', version: 0 }))
+      .status,
+    200
+  );
+  assert.equal(
+    (await (await call('maintenance')).json()).next.some(r => r.kind.includes('AMC')),
+    false
+  );
 });

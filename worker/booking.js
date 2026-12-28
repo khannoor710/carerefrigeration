@@ -4,15 +4,9 @@ import {
 } from '../services/emailTemplates.js';
 import { clean, digest, error, json, limited } from './common.js';
 
-const appliances = [
-  'Refrigerator Repair',
-  'Washing Machine Repair',
-  'Air Conditioner Repair',
-  'Microwave Oven Repair',
-  'Geyser Repair',
-  'RO Water Purifier',
-  'Annual maintenance plan',
-];
+import { catalog } from '../config/catalog.js';
+import { extras } from './leads.js';
+const appliances = catalog.map(a => a.name);
 const address = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 const escape = value =>
   value
@@ -33,10 +27,9 @@ export function mailReady(env) {
   const from = env.EMAIL_FROM?.match(/^[^<>\r\n]+<([^<>]+)>$/)?.[1] || env.EMAIL_FROM;
   if (!from || !address.test(from)) return false;
   if (env.APP_MODE === 'staging') return env.STAGING_INBOX === env.BUSINESS_EMAIL;
-  return env.APP_MODE === 'production' && !/@resend\.dev$/i.test(from);
+  return env.APP_MODE === 'production' && !env.STAGING_INBOX && !/@resend\.dev$/i.test(from);
 }
-
-async function send(env, ref, kind, to, subject, html) {
+export async function reserve(env) {
   // Reserve BEFORE contacting Resend. Even failed or ambiguous sends consume a slot.
   // 90/day x 31 days <= 2790/month. Never enable paid overflow.
   const day = new Date().toISOString().slice(0, 10);
@@ -46,7 +39,10 @@ async function send(env, ref, kind, to, subject, html) {
   )
     .bind(day)
     .first();
-  if (!slot) return 'Quota reached';
+  return !!slot;
+}
+async function send(env, ref, kind, to, subject, html) {
+  if (!mailReady(env) || !(await reserve(env))) return 'Quota reached';
   const staging = env.APP_MODE === 'staging';
   try {
     const response = await fetch('https://api.resend.com/emails', {
@@ -136,7 +132,27 @@ export async function book(request, body, env, ctx) {
     return error(400, 'Check your details and enter a valid Indian mobile number.');
   }
   const mobile = '+91' + phone.replaceAll(' ', '').slice(-10);
-  const requestKey = await digest(JSON.stringify([key, name, mobile, email, appliance, issue]));
+  let extra;
+  try {
+    extra = extras(body);
+  } catch {
+    return error(400, 'Check your locality, visit preferences and photo.');
+  }
+  const { locality, preferredDate, preferredTime, channel, photo } = extra;
+  const requestKey = await digest(
+    JSON.stringify([
+      key,
+      name,
+      mobile,
+      email,
+      appliance,
+      issue,
+      locality,
+      preferredDate,
+      preferredTime,
+    ])
+  );
+
   const ref = 'CR-' + crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase();
   const mail = mailReady(env);
   const preview =
@@ -146,9 +162,10 @@ export async function book(request, body, env, ctx) {
   const result = await db
     .prepare(
       `INSERT INTO enquiries
-    (ref,requestKey,created,name,phone,email,appliance,issue,businessMail,customerMail)
-    SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM enquiries WHERE created>=?
+    (ref,requestKey,created,name,phone,email,appliance,issue,businessMail,customerMail,locality,preferredDate,preferredTime,channel,photo)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM enquiries WHERE created>=?
       AND (phone=? OR (length(email)>0 AND lower(email)=lower(?))))<3
+    AND (?=0 OR (SELECT coalesce(sum(length(photo)),0) FROM enquiries)+?<=20971520)
     ON CONFLICT(requestKey) DO NOTHING RETURNING ref`
     )
     .bind(
@@ -162,14 +179,31 @@ export async function book(request, body, env, ctx) {
       issue,
       state,
       email ? state : 'Not requested',
+      locality,
+      preferredDate,
+      preferredTime,
+      channel,
+      photo,
       new Date(Date.now() - 900000).toISOString(),
       mobile,
-      email
+      email,
+      photo?.byteLength || 0,
+      photo?.byteLength || 0
     )
     .first();
   const existing =
     result ||
     (await db.prepare('SELECT ref FROM enquiries WHERE requestKey=?').bind(requestKey).first());
+  if (
+    !existing &&
+    photo &&
+    (await db
+      .prepare('SELECT coalesce(sum(length(photo)),0) AS bytes FROM enquiries')
+      .first('bytes')) +
+      photo.byteLength >
+      20971520
+  )
+    return error(400, 'Photo storage is full. Remove the photo to submit.');
   if (!existing)
     return error(
       429,
@@ -189,9 +223,21 @@ export async function book(request, body, env, ctx) {
         '. We aim to call you within 2–3 business hours to arrange a visit.';
   if (result && mail)
     ctx.waitUntil(
-      notify(env, ref, confirmation, { name, phone: mobile, email, appliance, issue }).catch(() =>
-        console.error('Notification update failed')
-      )
+      notify(env, ref, confirmation, {
+        name,
+        phone: mobile,
+        email,
+        appliance,
+        issue: [
+          issue,
+          locality && 'Area: ' + locality,
+          (preferredDate || preferredTime) &&
+            'Preferred visit (unconfirmed): ' +
+              [preferredDate, preferredTime].filter(Boolean).join(' '),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      }).catch(() => console.error('Notification update failed'))
     );
   return json({ success: true, confirmation, bookingRef }, result ? 201 : 200);
 }

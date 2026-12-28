@@ -53,3 +53,5 @@ backups/
 .wrangler/
 .dev.vars*
 .worker-dist/
+
+.worker-dist-staging/

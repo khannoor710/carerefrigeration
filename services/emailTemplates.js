@@ -121,18 +121,18 @@ export function generateCustomerEmailHTML(
           <h1>🛠️ Care Refrigeration</h1>
           <p>Your Trusted Appliance Repair Service</p>
         </div>
-        
+
         <div class="content">
           <h2>Booking Confirmation</h2>
-          
+
           <div class="confirmation-box">
             <p>${confirmationMessage.replace(/\n/g, '<br>')}</p>
           </div>
-          
+
           <div class="booking-ref">
             📋 Booking Reference: ${bookingRef}
           </div>
-          
+
           <div class="booking-details">
             <h3>📝 Service Request Details</h3>
             <div class="detail-row">
@@ -148,24 +148,24 @@ export function generateCustomerEmailHTML(
               <span class="detail-value">${issue}</span>
             </div>
           </div>
-          
+
           <div class="contact-info">
             <h4>📞 Need Immediate Assistance?</h4>
             <p><strong>Phone:</strong> +91 9819 124 194</p>
             <p><strong>Email:</strong> asadcare94@gmail.com</p>
             <p><strong>Address:</strong> Mumbai, Maharashtra, India</p>
           </div>
-          
+
           <p style="margin-top: 30px; color: #666; font-size: 14px;">
             <strong>What happens next?</strong><br>
             ${staging ? 'This is a test. No callback or visit is scheduled.' : 'Our technical team will review your request and contact you within 2-3 business hours to arrange a visit.'}
           </p>
         </div>
-        
+
         <div class="footer">
           <p>Thank you for choosing Care Refrigeration!</p>
           <p>
-            <a href="tel:+919819124194">Call Us</a> | 
+            <a href="tel:+919819124194">Call Us</a> |
             <a href="mailto:asadcare94@gmail.com">Email Us</a>
           </p>
           <p style="margin-top: 15px; font-size: 12px; color: #999;">
@@ -319,14 +319,14 @@ export function generateBusinessEmailHTML(
           <p>Care Refrigeration - Admin Notification</p>
           <span class="alert-badge">ACTION REQUIRED</span>
         </div>
-        
+
         <div class="content">
           <h2>New Service Request Received</h2>
-          
+
           <div class="booking-ref">
             📋 Booking Reference: ${bookingRef}
           </div>
-          
+
           <div class="customer-details">
             <h3>👤 Customer Information</h3>
             <div class="detail-row">
@@ -366,17 +366,17 @@ export function generateBusinessEmailHTML(
               <span class="detail-value">${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
             </div>
           </div>
-          
+
           <div class="urgent-notice">
             ${staging ? '<h4>Test request. No action required.</h4>' : '<h4>Response required</h4><p>Please contact the customer within 2-3 business hours.</p>'}
           </div>
-          
+
           <div class="action-buttons">
             ${!staging && phone ? `<a href="tel:${phone}">📞 Call Customer</a>` : ''}
             ${!staging && email ? `<a href="mailto:${email}">✉️ Email Customer</a>` : ''}
           </div>
         </div>
-        
+
         <div class="footer">
           <p>This is an automated notification from your website booking system.</p>
           <p style="margin-top: 10px; font-size: 12px; color: #999;">

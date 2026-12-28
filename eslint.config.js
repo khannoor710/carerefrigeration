@@ -5,7 +5,16 @@ import react from 'eslint-plugin-react';
 import hooks from 'eslint-plugin-react-hooks';
 import a11y from 'eslint-plugin-jsx-a11y';
 export default [
-  { ignores: ['dist/**', 'coverage/**', 'data/**', '.wrangler/**', '.worker-dist/**'] },
+  {
+    ignores: [
+      'dist/**',
+      'dist-ssr/**',
+      'coverage/**',
+      'data/**',
+      '.wrangler/**',
+      '.worker-dist/**',
+    ],
+  },
   js.configs.recommended,
   { languageOptions: { globals: globals.node } },
   ...ts.configs.recommended.map(config => ({ ...config, files: ['**/*.{ts,tsx}'] })),
